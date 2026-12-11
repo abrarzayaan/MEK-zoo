@@ -162,6 +162,8 @@ export interface WorkspaceStats {
   top_qr_scans: number;
 }
 
+export type AsciiBgFill = "original" | "transparent" | "white" | "black";
+
 export interface AsciiGeneratePayload {
   image_data: string;
   custom_name?: string;
@@ -170,6 +172,15 @@ export interface AsciiGeneratePayload {
   sharpness?: number;
   invert?: boolean;
   color_mode?: boolean;
+  bg_fill?: AsciiBgFill;
+}
+
+export interface AsciiRemoveBgResponse {
+  cutout_data_url: string;
+  width: number;
+  height: number;
+  size_bytes: number;
+  processing_ms: number;
 }
 
 export interface AsciiGenerateResponse {

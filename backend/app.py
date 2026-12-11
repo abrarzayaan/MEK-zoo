@@ -52,10 +52,11 @@ from backend.models import (
     RoutingRuleCreate,
     RoutingRuleUpdate,
     BulkQRCreateRequest,
-    AsciiGenerateRequest
+    AsciiGenerateRequest,
+    AsciiRemoveBgRequest
 )
 from backend.qr_service import generate_qr_image, generate_qr_svg, generate_qr_pdf
-from backend.ascii_service import generate_ascii_art, render_ascii_to_png
+from backend.ascii_service import generate_ascii_art, render_ascii_to_png, remove_image_background
 
 app = FastAPI(
     title="SmartQR Management API",
@@ -531,6 +532,18 @@ async def remove_brand_kit(kit_id: int):
 
 # --- STATELESS ASCII ART ENGINE ENDPOINTS (ZERO DB STORAGE) ---
 
+@app.post("/api/ascii/remove-bg")
+async def strip_ascii_background(payload: AsciiRemoveBgRequest):
+    """
+    Stateless, in-memory AI background removal (rembg U2-Net).
+    Returns a transparent RGBA cutout PNG data URL; never writes to DB or disk.
+    """
+    try:
+        return remove_image_background(payload.image_data)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Background removal failed: {str(e)}")
+
+
 @app.post("/api/ascii/generate")
 async def create_ascii_art(payload: AsciiGenerateRequest):
     """
@@ -546,6 +559,7 @@ async def create_ascii_art(payload: AsciiGenerateRequest):
             sharpness=payload.sharpness,
             invert=payload.invert,
             color_mode=payload.color_mode,
+            bg_fill=payload.bg_fill,
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"ASCII conversion failed: {str(e)}")
@@ -565,6 +579,7 @@ async def export_ascii_png(payload: AsciiGenerateRequest):
             sharpness=payload.sharpness,
             invert=payload.invert,
             color_mode=payload.color_mode,
+            bg_fill=payload.bg_fill,
         )
         return Response(
             content=png_bytes,

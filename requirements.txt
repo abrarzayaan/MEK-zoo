@@ -4,4 +4,6 @@ qrcode[pil]>=8.0
 pillow>=10.0.0
 pydantic>=2.9.0
 requests>=2.31.0
+rembg>=2.0.59
+onnxruntime>=1.19.0
 

@@ -8,6 +8,7 @@ import {
   WorkspaceStats,
   AsciiGeneratePayload,
   AsciiGenerateResponse,
+  AsciiRemoveBgResponse,
 } from "./types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
@@ -222,6 +223,19 @@ export const api = {
   },
 
   // Stateless ASCII Art Studio (zero DB persistence)
+  async removeAsciiBackground(image_data: string): Promise<AsciiRemoveBgResponse> {
+    const res = await fetch(`${BASE_URL}/api/ascii/remove-bg`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image_data }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Background removal failed" }));
+      throw new Error(err.detail || "Background removal failed");
+    }
+    return res.json();
+  },
+
   async generateAscii(payload: AsciiGeneratePayload): Promise<AsciiGenerateResponse> {
     const res = await fetch(`${BASE_URL}/api/ascii/generate`, {
       method: "POST",

@@ -211,3 +211,8 @@ class AsciiGenerateRequest(BaseModel):
     sharpness: float = Field(default=1.4, ge=0.5, le=3.0)
     invert: bool = Field(default=False, description="Invert luminance ramp (True for light canvas, False for dark canvas)")
     color_mode: bool = Field(default=False, description="Return colored pixel-tinted ASCII spans")
+    bg_fill: str = Field(default="original", description="'original', 'white', 'black', or 'transparent' (empty space)")
+
+
+class AsciiRemoveBgRequest(BaseModel):
+    image_data: str = Field(..., description="Base64 encoded image data URI for stateless AI background removal")

@@ -9,16 +9,29 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFont, ImageOps
 # Base character ramp from darkest ink to lightest ink
 BASE_ASCII_CHARS: List[str] = ["@", "#", "%", "?", "*", "+", ";", ":", ",", "."]
 
+# Cached rembg ONNX session (loaded once in RAM on first background-removal request)
+_REMBG_SESSION = None
+
+
+def _get_rembg_session():
+    """Lazily initialize and cache the rembg session in RAM."""
+    global _REMBG_SESSION
+    if _REMBG_SESSION is None:
+        from rembg import new_session
+
+        _REMBG_SESSION = new_session("u2net")
+    return _REMBG_SESSION
+
 
 def _load_monospace_font(size: int) -> ImageFont.ImageFont:
     """Load a clean monospace font available on Windows/Linux/macOS, with fallback."""
     font_candidates = [
-        "consola.ttf",       # Windows Consolas
-        "cour.ttf",          # Windows Courier New
-        "lucon.ttf",         # Windows Lucida Console
-        "DejaVuSansMono.ttf",  # Linux
+        "consola.ttf",
+        "cour.ttf",
+        "lucon.ttf",
+        "DejaVuSansMono.ttf",
         "LiberationMono-Regular.ttf",
-        "Menlo.ttc",         # macOS
+        "Menlo.ttc",
         "Courier New.ttf",
     ]
     for candidate in font_candidates:
@@ -47,11 +60,7 @@ def _measure_char_ink_density(ch: str) -> float:
 def build_merged_charset(custom_name: Optional[str] = None) -> Tuple[List[str], List[str]]:
     """
     Combine BASE_ASCII_CHARS with unique single lowercase characters extracted from custom_name.
-    Returns (merged_sorted_chars, extracted_name_chars):
-      - All name characters are strictly converted to lowercase.
-      - Spaces and control characters are ignored.
-      - Merged charset is sorted from highest visual ink density (darkest) to lowest (lightest)
-        so image clarity and shading remain razor-sharp.
+    All name characters are strictly converted to lowercase and sorted by real visual ink density.
     """
     extracted_name_chars: List[str] = []
     seen_name = set()
@@ -64,7 +73,6 @@ def build_merged_charset(custom_name: Optional[str] = None) -> Tuple[List[str], 
                 seen_name.add(ch)
                 extracted_name_chars.append(ch)
 
-    # Deduplicate union while preserving all base chars + lowercase name chars
     combined_unique: List[str] = []
     seen_all = set()
     for ch in BASE_ASCII_CHARS + extracted_name_chars:
@@ -72,7 +80,6 @@ def build_merged_charset(custom_name: Optional[str] = None) -> Tuple[List[str], 
             seen_all.add(ch)
             combined_unique.append(ch)
 
-    # Sort from densest ink (darkest) to lightest ink (brightest) for crisp tonal gradation
     merged_sorted = sorted(
         combined_unique,
         key=lambda c: _measure_char_ink_density(c),
@@ -81,8 +88,8 @@ def build_merged_charset(custom_name: Optional[str] = None) -> Tuple[List[str], 
     return merged_sorted, extracted_name_chars
 
 
-def _decode_image_from_base64(image_data: str) -> Image.Image:
-    """Decode base64 data URI or raw base64 string into a PIL Image purely in memory."""
+def _decode_raw_image(image_data: str) -> Image.Image:
+    """Decode base64 data URI into an EXIF-corrected PIL Image purely in memory."""
     if not image_data:
         raise ValueError("No image data provided.")
 
@@ -93,19 +100,75 @@ def _decode_image_from_base64(image_data: str) -> Image.Image:
 
     raw_bytes = base64.b64decode(b64_part)
     img = Image.open(io.BytesIO(raw_bytes))
-    # Auto-rotate phone photos according to EXIF orientation tag
-    img = ImageOps.exif_transpose(img)
+    return ImageOps.exif_transpose(img)
 
-    # Flatten transparency onto dark background if RGBA/P so transparent PNGs stay clean
-    if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
-        rgba = img.convert("RGBA")
+
+def remove_image_background(image_data: str) -> Dict:
+    """
+    Stateless, in-memory AI background removal using rembg (U2-Net).
+    Compresses input to max 1024px edge for speed, removes background, and returns
+    a transparent RGBA PNG data URL purely in memory (zero DB/disk storage).
+    """
+    start = time.perf_counter()
+    from rembg import remove
+
+    img = _decode_raw_image(image_data).convert("RGB")
+    max_edge = 1024
+    if max(img.size) > max_edge:
+        img.thumbnail((max_edge, max_edge), Image.Resampling.LANCZOS)
+
+    session = _get_rembg_session()
+    cutout_rgba = remove(img, session=session)
+    if cutout_rgba.mode != "RGBA":
+        cutout_rgba = cutout_rgba.convert("RGBA")
+
+    buf = io.BytesIO()
+    cutout_rgba.save(buf, format="PNG", optimize=True)
+    png_bytes = buf.getvalue()
+    data_url = "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")
+
+    elapsed_ms = round((time.perf_counter() - start) * 1000, 1)
+    return {
+        "cutout_data_url": data_url,
+        "width": cutout_rgba.width,
+        "height": cutout_rgba.height,
+        "size_bytes": len(png_bytes),
+        "processing_ms": elapsed_ms,
+    }
+
+
+def _flatten_with_bg(img: Image.Image, bg_fill: str) -> Tuple[Image.Image, Optional[Image.Image]]:
+    """
+    Prepare RGB image + optional alpha mask depending on bg_fill:
+      - 'white': composite transparent pixels onto pure white (#FFFFFF)
+      - 'black': composite transparent pixels onto pure dark (#111215)
+      - 'transparent': keep alpha mask so removed background renders as pure empty spaces ' '
+      - 'original': default flatten onto dark if image already has alpha
+    """
+    has_alpha = img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info)
+    if not has_alpha:
+        return img.convert("RGB"), None
+
+    rgba = img.convert("RGBA")
+    alpha = rgba.split()[3]
+
+    if bg_fill == "white":
+        bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        bg.paste(rgba, mask=alpha)
+        return bg.convert("RGB"), None
+    elif bg_fill == "black":
         bg = Image.new("RGBA", rgba.size, (17, 18, 21, 255))
-        bg.paste(rgba, mask=rgba.split()[3])
-        img = bg.convert("RGB")
+        bg.paste(rgba, mask=alpha)
+        return bg.convert("RGB"), None
+    elif bg_fill == "transparent":
+        # Composite onto mid-dark for color continuity, and pass alpha mask for clean empty space
+        bg = Image.new("RGBA", rgba.size, (17, 18, 21, 255))
+        bg.paste(rgba, mask=alpha)
+        return bg.convert("RGB"), alpha
     else:
-        img = img.convert("RGB")
-
-    return img
+        bg = Image.new("RGBA", rgba.size, (17, 18, 21, 255))
+        bg.paste(rgba, mask=alpha)
+        return bg.convert("RGB"), None
 
 
 def _prepare_working_images(
@@ -113,31 +176,36 @@ def _prepare_working_images(
     width: int,
     contrast: float,
     sharpness: float,
-) -> Tuple[Image.Image, Image.Image]:
+    bg_fill: str = "original",
+) -> Tuple[Image.Image, Image.Image, Optional[Image.Image]]:
     """
-    Compress/resize the image in memory to the exact optimal ASCII grid dimensions
-    with aspect-ratio compensation and tonal enhancement for maximum clarity.
-    Returns (enhanced_grayscale_img, color_rgb_img).
+    Resize in memory to optimal ASCII grid dimensions with aspect-ratio correction
+    and tonal enhancement for razor-sharp output.
+    Returns (enhanced_gray_img, color_rgb_img, optional_alpha_mask).
     """
-    orig_w, orig_h = img.size
+    rgb_img, alpha_mask = _flatten_with_bg(img, bg_fill)
+    orig_w, orig_h = rgb_img.size
     if orig_w == 0 or orig_h == 0:
         raise ValueError("Invalid image dimensions.")
 
-    # Pre-compress huge images to max 1400px working buffer before grid downsampling
     max_working_edge = 1400
     if max(orig_w, orig_h) > max_working_edge:
-        img.thumbnail((max_working_edge, max_working_edge), Image.Resampling.LANCZOS)
-        orig_w, orig_h = img.size
+        rgb_img.thumbnail((max_working_edge, max_working_edge), Image.Resampling.LANCZOS)
+        if alpha_mask is not None:
+            alpha_mask.thumbnail((max_working_edge, max_working_edge), Image.Resampling.LANCZOS)
+        orig_w, orig_h = rgb_img.size
 
-    # Monospace character aspect ratio correction (~0.48 height-to-width ratio)
     char_aspect_ratio = 0.48
     target_w = max(40, min(260, int(width)))
     target_h = max(12, int((orig_h / orig_w) * target_w * char_aspect_ratio))
 
-    # High-quality LANCZOS downsampling
-    resized_rgb = img.resize((target_w, target_h), Image.Resampling.LANCZOS)
+    resized_rgb = rgb_img.resize((target_w, target_h), Image.Resampling.LANCZOS)
+    resized_alpha = (
+        alpha_mask.resize((target_w, target_h), Image.Resampling.LANCZOS)
+        if alpha_mask is not None
+        else None
+    )
 
-    # Enhance sharpness & contrast on luminance channel for crisp edges & portraits
     gray = resized_rgb.convert("L")
     gray = ImageOps.autocontrast(gray, cutoff=1)
 
@@ -146,9 +214,8 @@ def _prepare_working_images(
     if abs(contrast - 1.0) > 0.01:
         gray = ImageEnhance.Contrast(gray).enhance(max(0.5, min(2.5, contrast)))
 
-    # Slightly boost color saturation for rich colored ASCII
     color_rgb = ImageEnhance.Color(resized_rgb).enhance(1.15)
-    return gray, color_rgb
+    return gray, color_rgb, resized_alpha
 
 
 def generate_ascii_art(
@@ -159,39 +226,44 @@ def generate_ascii_art(
     sharpness: float = 1.4,
     invert: bool = False,
     color_mode: bool = False,
+    bg_fill: str = "original",
 ) -> Dict:
     """
     Stateless, in-memory high-quality ASCII generator.
-    Returns plain ASCII text, optional per-cell color data, charset metadata, and timing.
     """
     start = time.perf_counter()
 
-    img = _decode_image_from_base64(image_data)
+    img = _decode_raw_image(image_data)
     orig_w, orig_h = img.size
 
     charset, name_chars = build_merged_charset(custom_name)
-    # On a dark background, bright pixels should use dense/bright ink chars (index 0),
-    # whereas on a light background (invert=True), dark pixels use dense ink chars.
     ramp = list(charset) if invert else list(reversed(charset))
     ramp_len = len(ramp)
 
-    gray_img, rgb_img = _prepare_working_images(
+    gray_img, rgb_img, alpha_mask = _prepare_working_images(
         img=img,
         width=width,
         contrast=contrast,
         sharpness=sharpness,
+        bg_fill=bg_fill,
     )
     cols, rows = gray_img.size
 
     gray_pixels = list(gray_img.getdata())
+    alpha_pixels = list(alpha_mask.getdata()) if alpha_mask is not None else None
     ascii_lines: List[str] = []
 
     for r in range(rows):
         row_start = r * cols
-        line_chars = [
-            ramp[min(ramp_len - 1, (gray_pixels[row_start + c] * ramp_len) // 256)]
-            for c in range(cols)
-        ]
+        line_chars: List[str] = []
+        for c in range(cols):
+            idx = row_start + c
+            if alpha_pixels is not None and alpha_pixels[idx] < 48:
+                line_chars.append(" ")
+            else:
+                line_chars.append(
+                    ramp[min(ramp_len - 1, (gray_pixels[idx] * ramp_len) // 256)]
+                )
         ascii_lines.append("".join(line_chars))
 
     ascii_text = "\n".join(ascii_lines)
@@ -203,21 +275,24 @@ def generate_ascii_art(
         for r in range(rows):
             row_start = r * cols
             line = ascii_lines[r]
-            # Compress adjacent pixels with similar hex colors into spans for fast DOM rendering
             spans: List[Tuple[str, str]] = []
             prev_hex: Optional[str] = None
             buf: List[str] = []
             for c in range(cols):
-                rv, gv, bv = rgb_pixels[row_start + c]
-                # Slight quantization (step 8) keeps color faithful while cutting DOM nodes by ~60%
-                hex_col = f"#{rv & 0xF8:02x}{gv & 0xF8:02x}{bv & 0xF8:02x}"
+                idx = row_start + c
+                ch = line[c]
+                if ch == " ":
+                    hex_col = "transparent"
+                else:
+                    rv, gv, bv = rgb_pixels[idx]
+                    hex_col = f"#{rv & 0xF8:02x}{gv & 0xF8:02x}{bv & 0xF8:02x}"
                 if hex_col == prev_hex:
-                    buf.append(line[c])
+                    buf.append(ch)
                 else:
                     if buf and prev_hex is not None:
                         spans.append(("".join(buf), prev_hex))
                     prev_hex = hex_col
-                    buf = [line[c]]
+                    buf = [ch]
             if buf and prev_hex is not None:
                 spans.append(("".join(buf), prev_hex))
             colored_html_lines.append(spans)
@@ -245,30 +320,31 @@ def render_ascii_to_png(
     sharpness: float = 1.4,
     invert: bool = False,
     color_mode: bool = False,
+    bg_fill: str = "original",
 ) -> bytes:
     """
     Render crisp, high-resolution shareable PNG directly from the ASCII matrix in memory.
-    Never writes to disk or database.
     """
-    img = _decode_image_from_base64(image_data)
+    img = _decode_raw_image(image_data)
     charset, _ = build_merged_charset(custom_name)
     ramp = list(charset) if invert else list(reversed(charset))
     ramp_len = len(ramp)
 
-    gray_img, rgb_img = _prepare_working_images(
+    gray_img, rgb_img, alpha_mask = _prepare_working_images(
         img=img,
         width=width,
         contrast=contrast,
         sharpness=sharpness,
+        bg_fill=bg_fill,
     )
     cols, rows = gray_img.size
     gray_pixels = list(gray_img.getdata())
     rgb_pixels = list(rgb_img.getdata()) if color_mode else None
+    alpha_pixels = list(alpha_mask.getdata()) if alpha_mask is not None else None
 
     font_size = 14
     font = _load_monospace_font(font_size)
 
-    # Measure single character cell accurately
     bbox = font.getbbox("M")
     cell_w = max(8, bbox[2] - bbox[0])
     cell_h = max(14, int((bbox[3] - bbox[1]) * 1.25))
@@ -289,11 +365,15 @@ def render_ascii_to_png(
         if color_mode and rgb_pixels is not None:
             for c in range(cols):
                 idx = row_start + c
+                if alpha_pixels is not None and alpha_pixels[idx] < 48:
+                    continue
                 ch = ramp[min(ramp_len - 1, (gray_pixels[idx] * ramp_len) // 256)]
                 draw.text((pad + c * cell_w, y), ch, fill=rgb_pixels[idx], font=font)
         else:
             line = "".join(
-                ramp[min(ramp_len - 1, (gray_pixels[row_start + c] * ramp_len) // 256)]
+                " "
+                if (alpha_pixels is not None and alpha_pixels[row_start + c] < 48)
+                else ramp[min(ramp_len - 1, (gray_pixels[row_start + c] * ramp_len) // 256)]
                 for c in range(cols)
             )
             draw.text((pad, y), line, fill=default_fg, font=font)

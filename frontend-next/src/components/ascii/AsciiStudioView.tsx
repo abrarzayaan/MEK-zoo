@@ -15,10 +15,12 @@ import {
   ZoomIn,
   ZoomOut,
   FileText,
+  Scissors,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { AsciiGenerateResponse } from "@/lib/types";
+import { AsciiBgFill, AsciiGenerateResponse } from "@/lib/types";
 import { copyToClipboard, cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -75,7 +77,6 @@ async function compressImageInBrowser(
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas context unavailable");
 
-    // Fill dark backdrop first so transparent PNGs flatten cleanly
     ctx.fillStyle = "#111215";
     ctx.fillRect(0, 0, targetW, targetH);
     ctx.imageSmoothingEnabled = true;
@@ -101,8 +102,12 @@ async function compressImageInBrowser(
 export function AsciiStudioView() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Source image (strictly in RAM)
+  // Source image & cached AI cutout (strictly in RAM)
   const [sourceImg, setSourceImg] = useState<CompressedImageInfo | null>(null);
+  const [cutoutDataUrl, setCutoutDataUrl] = useState<string | null>(null);
+  const [removeBgEnabled, setRemoveBgEnabled] = useState(false);
+  const [isRemovingBg, setIsRemovingBg] = useState(false);
+  const [bgFill, setBgFill] = useState<AsciiBgFill>("transparent");
   const [isDragging, setIsDragging] = useState(false);
 
   // Controls
@@ -120,7 +125,6 @@ export function AsciiStudioView() {
   const [isExportingPng, setIsExportingPng] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // Live preview of extracted lowercase unique chars from customName
   const extractedLowercaseChars = useMemo(() => {
     const seen = new Set<string>();
     const chars: string[] = [];
@@ -133,6 +137,9 @@ export function AsciiStudioView() {
     return chars;
   }, [customName]);
 
+  const activeImageData = removeBgEnabled && cutoutDataUrl ? cutoutDataUrl : sourceImg?.dataUrl || null;
+  const effectiveBgFill: AsciiBgFill = removeBgEnabled && cutoutDataUrl ? bgFill : "original";
+
   const processFile = async (file: File) => {
     if (!file.type.startsWith("image/")) {
       toast.error("Please select an image file (JPG, PNG, WebP, etc.)");
@@ -142,12 +149,54 @@ export function AsciiStudioView() {
     try {
       const compressed = await compressImageInBrowser(file, 1200, 0.86);
       setSourceImg(compressed);
+      setCutoutDataUrl(null);
+      setRemoveBgEnabled(false);
       toast.success("Image compressed in memory", {
         description: `${formatBytes(compressed.originalBytes)} → ${formatBytes(compressed.compressedBytes)}`,
       });
     } catch (err: any) {
       toast.error(err?.message || "Failed to process image");
     }
+  };
+
+  const handleToggleRemoveBg = async () => {
+    if (!sourceImg) return;
+
+    // If turning OFF, simply switch back to original image instantly
+    if (removeBgEnabled) {
+      setRemoveBgEnabled(false);
+      return;
+    }
+
+    // If we already computed the cutout for this image in RAM, reuse instantly!
+    if (cutoutDataUrl) {
+      setRemoveBgEnabled(true);
+      return;
+    }
+
+    // Otherwise run rembg AI once in RAM
+    setIsRemovingBg(true);
+    try {
+      const res = await api.removeAsciiBackground(sourceImg.dataUrl);
+      setCutoutDataUrl(res.cutout_data_url);
+      setRemoveBgEnabled(true);
+      setBgFill("transparent");
+      toast.success(`Background removed in ${(res.processing_ms / 1000).toFixed(1)}s`, {
+        description: "Cached in memory — switch White/Black/Clean Space instantly.",
+      });
+    } catch (err: any) {
+      toast.error(err?.message || "AI background removal failed");
+    } finally {
+      setIsRemovingBg(false);
+    }
+  };
+
+  const handleSelectBgFill = (mode: AsciiBgFill) => {
+    setBgFill(mode);
+    // Helpful smart canvas alignment: White BG looks crispest with Light Canvas (invert=true),
+    // Black BG looks crispest with Dark Canvas (invert=false).
+    if (mode === "white") setInvert(true);
+    if (mode === "black") setInvert(false);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -164,13 +213,15 @@ export function AsciiStudioView() {
 
   const clearImage = () => {
     setSourceImg(null);
+    setCutoutDataUrl(null);
+    setRemoveBgEnabled(false);
     setResult(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  // Auto-generate ASCII with debounce whenever image or settings change
+  // Auto-generate ASCII with debounce whenever active image or settings change
   useEffect(() => {
-    if (!sourceImg) return;
+    if (!activeImageData) return;
 
     let cancelled = false;
     setIsGenerating(true);
@@ -178,17 +229,17 @@ export function AsciiStudioView() {
     const timer = setTimeout(async () => {
       try {
         const res = await api.generateAscii({
-          image_data: sourceImg.dataUrl,
+          image_data: activeImageData,
           custom_name: customName.toLowerCase(),
           width,
           contrast,
           sharpness,
           invert,
           color_mode: colorMode,
+          bg_fill: effectiveBgFill,
         });
         if (!cancelled) {
           setResult(res);
-          // Smart initial font scaling so wide art stays crisp
           if (width >= 180 && fontSize > 6) setFontSize(5);
         }
       } catch (err: any) {
@@ -198,13 +249,13 @@ export function AsciiStudioView() {
       } finally {
         if (!cancelled) setIsGenerating(false);
       }
-    }, 220);
+    }, 200);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [sourceImg, customName, width, contrast, sharpness, invert, colorMode]);
+  }, [activeImageData, customName, width, contrast, sharpness, invert, colorMode, effectiveBgFill]);
 
   const handleCopyText = async () => {
     if (!result?.ascii_text) return;
@@ -232,22 +283,23 @@ export function AsciiStudioView() {
   };
 
   const handleDownloadPng = async () => {
-    if (!sourceImg) return;
+    if (!activeImageData) return;
     setIsExportingPng(true);
     try {
       const blob = await api.exportAsciiPng({
-        image_data: sourceImg.dataUrl,
+        image_data: activeImageData,
         custom_name: customName.toLowerCase(),
         width,
         contrast,
         sharpness,
         invert,
         color_mode: colorMode,
+        bg_fill: effectiveBgFill,
       });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      const base = sourceImg.fileName.replace(/\.[^.]+$/, "") || "ascii-art";
+      const base = sourceImg?.fileName.replace(/\.[^.]+$/, "") || "ascii-art";
       link.download = `${base}-ascii-hd.png`;
       document.body.appendChild(link);
       link.click();
@@ -274,7 +326,7 @@ export function AsciiStudioView() {
             </Badge>
           </div>
           <p className="text-xs text-ink-muted mt-1">
-            Upload any photo size — auto-compressed in memory and rendered into crisp high-detail ASCII art with your custom lowercase name characters.
+            Upload any photo size — auto-compressed in memory with optional AI background removal & custom lowercase name characters.
           </p>
         </div>
       </div>
@@ -283,7 +335,7 @@ export function AsciiStudioView() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Controls (4 cols) */}
         <div className="lg:col-span-4 space-y-4">
-          {/* Upload Card */}
+          {/* Upload + AI Background Removal Card */}
           <Card>
             <CardContent className="p-5 space-y-4">
               <div className="flex items-center justify-between">
@@ -314,9 +366,14 @@ export function AsciiStudioView() {
                 <div className="space-y-3">
                   <div className="relative rounded-xl overflow-hidden border border-line bg-canvas p-2 flex items-center gap-3">
                     <img
-                      src={sourceImg.dataUrl}
+                      src={removeBgEnabled && cutoutDataUrl ? cutoutDataUrl : sourceImg.dataUrl}
                       alt="Uploaded preview"
-                      className="h-16 w-16 object-cover rounded-lg border border-line shrink-0"
+                      className={cn(
+                        "h-16 w-16 object-cover rounded-lg border border-line shrink-0",
+                        removeBgEnabled && bgFill === "white" && "bg-white",
+                        removeBgEnabled && bgFill === "black" && "bg-[#111215]",
+                        removeBgEnabled && bgFill === "transparent" && "bg-preview-grid"
+                      )}
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-medium text-ink truncate" title={sourceImg.fileName}>
@@ -329,10 +386,73 @@ export function AsciiStudioView() {
                         </span>
                       </p>
                       <p className="text-[10px] text-ink-subtle mt-0.5">
-                        Working buffer: {sourceImg.width}×{sourceImg.height}px
+                        {removeBgEnabled ? "AI Cutout Active (RAM)" : `${sourceImg.width}×${sourceImg.height}px buffer`}
                       </p>
                     </div>
                   </div>
+
+                  {/* AI Background Removal Toggle */}
+                  <div className="p-3 rounded-xl bg-canvas border border-line space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Scissors className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                        <span className="text-xs font-medium text-ink truncate">
+                          AI Background Remover
+                        </span>
+                      </div>
+                      <Button
+                        variant={removeBgEnabled ? "primary" : "outline"}
+                        size="xs"
+                        loading={isRemovingBg}
+                        onClick={handleToggleRemoveBg}
+                      >
+                        {isRemovingBg
+                          ? "Removing..."
+                          : removeBgEnabled
+                          ? "ON"
+                          : "Remove BG"}
+                      </Button>
+                    </div>
+
+                    {isRemovingBg && (
+                      <p className="text-[11px] text-ink-muted flex items-center gap-1.5">
+                        <Loader2 className="h-3 w-3 animate-spin text-emerald-400" />
+                        Isolating subject with local AI (first run downloads model once)...
+                      </p>
+                    )}
+
+                    {removeBgEnabled && cutoutDataUrl && (
+                      <div className="space-y-1.5 pt-1 border-t border-line">
+                        <span className="text-[10px] text-ink-muted uppercase tracking-wider font-medium">
+                          Background Style
+                        </span>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {(
+                            [
+                              { id: "transparent", label: "Clean Space" },
+                              { id: "white", label: "White BG" },
+                              { id: "black", label: "Black BG" },
+                            ] as { id: AsciiBgFill; label: string }[]
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => handleSelectBgFill(opt.id)}
+                              className={cn(
+                                "py-1.5 px-2 rounded-lg border text-[11px] font-medium transition-all",
+                                bgFill === opt.id
+                                  ? "bg-emerald-500 text-zinc-950 font-semibold border-emerald-400"
+                                  : "bg-surface text-ink-secondary border-line hover:text-ink"
+                              )}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   <label
                     htmlFor="ascii-image-upload"
                     className="block w-full text-center py-2 px-3 rounded-xl border border-line bg-canvas hover:bg-elevated text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer transition-colors"
@@ -391,12 +511,11 @@ export function AsciiStudioView() {
                 </p>
               </div>
 
-              {/* Active Character Palette Strip */}
               <div className="space-y-1.5 pt-1">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="text-ink-muted">Active Character Palette</span>
                   <span className="font-mono text-ink-subtle">
-                    {(result?.charset?.length || BASE_ASCII_CHARS.length + extractedLowercaseChars.length)} chars
+                    {result?.charset?.length || BASE_ASCII_CHARS.length + extractedLowercaseChars.length} chars
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1 p-2.5 rounded-xl bg-canvas border border-line font-mono text-xs">
@@ -432,7 +551,6 @@ export function AsciiStudioView() {
                 <span>Clarity & Rendering</span>
               </div>
 
-              {/* Detail / Width */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-ink-secondary">Detail Resolution (Width)</span>
@@ -449,7 +567,6 @@ export function AsciiStudioView() {
                 />
               </div>
 
-              {/* Contrast */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-ink-secondary">Contrast</span>
@@ -466,7 +583,6 @@ export function AsciiStudioView() {
                 />
               </div>
 
-              {/* Sharpness */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-ink-secondary">Edge Sharpness</span>
@@ -483,7 +599,6 @@ export function AsciiStudioView() {
                 />
               </div>
 
-              {/* Color Mode & Invert Toggles */}
               <div className="grid grid-cols-2 gap-2 pt-2 border-t border-line">
                 <button
                   type="button"
@@ -545,7 +660,6 @@ export function AsciiStudioView() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {/* Zoom Controls */}
                 <div className="inline-flex items-center gap-1 bg-canvas border border-line rounded-lg px-1.5 py-0.5">
                   <button
                     type="button"
@@ -597,7 +711,7 @@ export function AsciiStudioView() {
                 <Button
                   variant="primary"
                   size="sm"
-                  disabled={!sourceImg}
+                  disabled={!activeImageData}
                   loading={isExportingPng}
                   onClick={handleDownloadPng}
                   leftIcon={<Download className="h-3.5 w-3.5" />}
@@ -646,7 +760,10 @@ export function AsciiStudioView() {
                     ? result.colored_rows.map((row, rIdx) => (
                         <div key={rIdx}>
                           {row.map(([text, hex], sIdx) => (
-                            <span key={sIdx} style={{ color: hex }}>
+                            <span
+                              key={sIdx}
+                              style={hex === "transparent" ? undefined : { color: hex }}
+                            >
                               {text}
                             </span>
                           ))}
