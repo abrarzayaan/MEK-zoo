@@ -106,8 +106,8 @@ def _decode_raw_image(image_data: str) -> Image.Image:
 def remove_image_background(image_data: str) -> Dict:
     """
     Stateless, in-memory AI background removal using rembg (U2-Net).
-    Removes the original background and composites the subject cleanly onto a
-    pure White (#FFFFFF) background image, purely in memory (zero DB/disk storage).
+    Generates BOTH a pure White (#FFFFFF) background image and a pure Dark (#0D0E11)
+    background image from a single AI pass, purely in memory (zero DB/disk storage).
     """
     start = time.perf_counter()
     from rembg import remove
@@ -122,22 +122,34 @@ def remove_image_background(image_data: str) -> Dict:
     if cutout_rgba.mode != "RGBA":
         cutout_rgba = cutout_rgba.convert("RGBA")
 
-    # Composite cleanly onto a pure White (#FFFFFF) studio background
-    white_bg = Image.new("RGBA", cutout_rgba.size, (255, 255, 255, 255))
-    white_bg.paste(cutout_rgba, mask=cutout_rgba.split()[3])
-    white_rgb = white_bg.convert("RGB")
+    alpha_mask = cutout_rgba.split()[3]
 
-    buf = io.BytesIO()
-    white_rgb.save(buf, format="JPEG", quality=92, optimize=True)
-    img_bytes = buf.getvalue()
-    data_url = "data:image/jpeg;base64," + base64.b64encode(img_bytes).decode("ascii")
+    # 1. Pure White (#FFFFFF) studio background
+    white_canvas = Image.new("RGBA", cutout_rgba.size, (255, 255, 255, 255))
+    white_canvas.paste(cutout_rgba, mask=alpha_mask)
+    white_rgb = white_canvas.convert("RGB")
+    white_buf = io.BytesIO()
+    white_rgb.save(white_buf, format="JPEG", quality=92, optimize=True)
+    white_bytes = white_buf.getvalue()
+    white_data_url = "data:image/jpeg;base64," + base64.b64encode(white_bytes).decode("ascii")
+
+    # 2. Pure Dark (#0D0E11) studio background
+    dark_canvas = Image.new("RGBA", cutout_rgba.size, (13, 14, 17, 255))
+    dark_canvas.paste(cutout_rgba, mask=alpha_mask)
+    dark_rgb = dark_canvas.convert("RGB")
+    dark_buf = io.BytesIO()
+    dark_rgb.save(dark_buf, format="JPEG", quality=92, optimize=True)
+    dark_bytes = dark_buf.getvalue()
+    dark_data_url = "data:image/jpeg;base64," + base64.b64encode(dark_bytes).decode("ascii")
 
     elapsed_ms = round((time.perf_counter() - start) * 1000, 1)
     return {
-        "cutout_data_url": data_url,
+        "cutout_data_url": white_data_url,
+        "white_bg_data_url": white_data_url,
+        "dark_bg_data_url": dark_data_url,
         "width": white_rgb.width,
         "height": white_rgb.height,
-        "size_bytes": len(img_bytes),
+        "size_bytes": len(white_bytes),
         "processing_ms": elapsed_ms,
     }
 

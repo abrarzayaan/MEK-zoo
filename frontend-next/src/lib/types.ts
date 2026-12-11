@@ -177,6 +177,8 @@ export interface AsciiGeneratePayload {
 
 export interface AsciiRemoveBgResponse {
   cutout_data_url: string;
+  white_bg_data_url: string;
+  dark_bg_data_url: string;
   width: number;
   height: number;
   size_bytes: number;

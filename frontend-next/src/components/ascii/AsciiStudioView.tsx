@@ -102,10 +102,12 @@ async function compressImageInBrowser(
 export function AsciiStudioView() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Source image & auto-generated white-background studio cutout (strictly in RAM)
+  // Source image & auto-generated studio cutouts (White BG + Dark BG, strictly in RAM)
   const [sourceImg, setSourceImg] = useState<CompressedImageInfo | null>(null);
   const [whiteBgDataUrl, setWhiteBgDataUrl] = useState<string | null>(null);
-  const [useWhiteBg, setUseWhiteBg] = useState(true);
+  const [darkBgDataUrl, setDarkBgDataUrl] = useState<string | null>(null);
+  const [useCleanBg, setUseCleanBg] = useState(true);
+  const [bgVariant, setBgVariant] = useState<"white" | "dark">("white");
   const [isRemovingBg, setIsRemovingBg] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -136,21 +138,24 @@ export function AsciiStudioView() {
     return chars;
   }, [customName]);
 
-  // The image fed into the ASCII engine:
-  // If Auto White BG is ON, wait for whiteBgDataUrl (never show messy un-cutout bg while cutting)
-  const activeImageData = useWhiteBg
-    ? whiteBgDataUrl
+  // The image fed into the ASCII engine (switches instantly between White BG and Dark BG)
+  const activeCutoutUrl = bgVariant === "dark" ? darkBgDataUrl : whiteBgDataUrl;
+  const activeImageData = useCleanBg
+    ? activeCutoutUrl
     : sourceImg?.dataUrl || null;
 
-  const runWhiteBgPipeline = async (compressedDataUrl: string) => {
+  const runCleanBgPipeline = async (compressedDataUrl: string) => {
     setIsRemovingBg(true);
     try {
       const res = await api.removeAsciiBackground(compressedDataUrl);
-      setWhiteBgDataUrl(res.cutout_data_url);
-      toast.success(`Background removed → White BG ready (${(res.processing_ms / 1000).toFixed(1)}s)`);
+      setWhiteBgDataUrl(res.white_bg_data_url || res.cutout_data_url);
+      setDarkBgDataUrl(res.dark_bg_data_url || res.cutout_data_url);
+      toast.success(`Background removed (${(res.processing_ms / 1000).toFixed(1)}s)`, {
+        description: "Toggle White BG / Dark BG anytime instantly.",
+      });
     } catch (err: any) {
       toast.error(err?.message || "Background removal failed — using original photo");
-      setUseWhiteBg(false);
+      setUseCleanBg(false);
     } finally {
       setIsRemovingBg(false);
     }
@@ -166,31 +171,31 @@ export function AsciiStudioView() {
       const compressed = await compressImageInBrowser(file, 1200, 0.86);
       setSourceImg(compressed);
       setWhiteBgDataUrl(null);
+      setDarkBgDataUrl(null);
       setResult(null);
 
-      // Automatically remove background & convert to clean White BG first!
-      if (useWhiteBg) {
-        await runWhiteBgPipeline(compressed.dataUrl);
+      if (useCleanBg) {
+        await runCleanBgPipeline(compressed.dataUrl);
       }
     } catch (err: any) {
       toast.error(err?.message || "Failed to process image");
     }
   };
 
-  const handleToggleWhiteBg = async () => {
+  const handleToggleCleanBg = async () => {
     if (!sourceImg) {
-      setUseWhiteBg(!useWhiteBg);
+      setUseCleanBg(!useCleanBg);
       return;
     }
 
-    if (useWhiteBg) {
-      setUseWhiteBg(false);
+    if (useCleanBg) {
+      setUseCleanBg(false);
       return;
     }
 
-    setUseWhiteBg(true);
-    if (!whiteBgDataUrl) {
-      await runWhiteBgPipeline(sourceImg.dataUrl);
+    setUseCleanBg(true);
+    if (!whiteBgDataUrl || !darkBgDataUrl) {
+      await runCleanBgPipeline(sourceImg.dataUrl);
     }
   };
 
@@ -209,6 +214,7 @@ export function AsciiStudioView() {
   const clearImage = () => {
     setSourceImg(null);
     setWhiteBgDataUrl(null);
+    setDarkBgDataUrl(null);
     setResult(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
@@ -358,11 +364,16 @@ export function AsciiStudioView() {
 
               {sourceImg ? (
                 <div className="space-y-3">
-                  {/* Shows the actual White-BG processed photo being fed into ASCII! */}
+                  {/* Shows the active processed photo (White BG / Dark BG / Original) being fed into ASCII */}
                   <div className="relative rounded-xl overflow-hidden border border-line bg-canvas p-2.5 flex items-center gap-3">
-                    <div className="relative h-16 w-16 rounded-lg border border-line bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                    <div
+                      className={cn(
+                        "relative h-16 w-16 rounded-lg border border-line overflow-hidden shrink-0 flex items-center justify-center",
+                        useCleanBg && bgVariant === "dark" ? "bg-[#0D0E11]" : "bg-white"
+                      )}
+                    >
                       <img
-                        src={useWhiteBg && whiteBgDataUrl ? whiteBgDataUrl : sourceImg.dataUrl}
+                        src={useCleanBg && activeCutoutUrl ? activeCutoutUrl : sourceImg.dataUrl}
                         alt="Processed preview"
                         className={cn(
                           "h-full w-full object-cover",
@@ -385,33 +396,63 @@ export function AsciiStudioView() {
                       </p>
                       <p className="text-[10px] text-ink-subtle mt-0.5">
                         {isRemovingBg
-                          ? "Removing background → White BG..."
-                          : useWhiteBg && whiteBgDataUrl
-                          ? "White Background Applied ✓"
+                          ? "Removing background..."
+                          : useCleanBg && activeCutoutUrl
+                          ? bgVariant === "white"
+                            ? "White Background Applied ✓"
+                            : "Dark Background Applied ✓"
                           : "Original Photo"}
                       </p>
                     </div>
                   </div>
 
-                  {/* Auto White Background Toggle */}
-                  <div className="p-3 rounded-xl bg-canvas border border-line flex items-center justify-between gap-2">
-                    <div className="min-w-0">
+                  {/* Clean Background Toggle + White BG / Dark BG Switch */}
+                  <div className="p-3 rounded-xl bg-canvas border border-line space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-xs font-medium text-ink">
                         <Scissors className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                        <span>Auto White Background</span>
+                        <span>AI Background Replace</span>
                       </div>
-                      <p className="text-[10px] text-ink-muted mt-0.5">
-                        Removes clutter & sets pure white BG before ASCII
-                      </p>
+                      <Button
+                        variant={useCleanBg ? "primary" : "outline"}
+                        size="xs"
+                        loading={isRemovingBg}
+                        onClick={handleToggleCleanBg}
+                      >
+                        {useCleanBg ? "ON" : "OFF"}
+                      </Button>
                     </div>
-                    <Button
-                      variant={useWhiteBg ? "primary" : "outline"}
-                      size="xs"
-                      loading={isRemovingBg}
-                      onClick={handleToggleWhiteBg}
-                    >
-                      {useWhiteBg ? "ON" : "OFF"}
-                    </Button>
+
+                    {useCleanBg && (
+                      <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-line">
+                        <button
+                          type="button"
+                          onClick={() => setBgVariant("white")}
+                          className={cn(
+                            "py-1.5 px-2.5 rounded-lg border text-xs font-medium transition-all flex items-center justify-center gap-1.5",
+                            bgVariant === "white"
+                              ? "bg-emerald-500 text-zinc-950 font-semibold border-emerald-400"
+                              : "bg-surface text-ink-secondary border-line hover:text-ink"
+                          )}
+                        >
+                          <span className="h-2.5 w-2.5 rounded-full bg-white border border-black/20" />
+                          <span>White BG</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBgVariant("dark")}
+                          className={cn(
+                            "py-1.5 px-2.5 rounded-lg border text-xs font-medium transition-all flex items-center justify-center gap-1.5",
+                            bgVariant === "dark"
+                              ? "bg-emerald-500 text-zinc-950 font-semibold border-emerald-400"
+                              : "bg-surface text-ink-secondary border-line hover:text-ink"
+                          )}
+                        >
+                          <span className="h-2.5 w-2.5 rounded-full bg-zinc-950 border border-white/30" />
+                          <span>Dark BG</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <label
