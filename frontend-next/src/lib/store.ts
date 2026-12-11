@@ -14,8 +14,8 @@ import { getContrastRatio } from "./utils";
 
 export interface StudioState {
   // Navigation
-  activeTab: "studio" | "manager";
-  setActiveTab: (tab: "studio" | "manager") => void;
+  activeTab: "studio" | "manager" | "ascii";
+  setActiveTab: (tab: "studio" | "manager" | "ascii") => void;
 
   // Studio configuration
   title: string;

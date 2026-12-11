@@ -162,3 +162,25 @@ export interface WorkspaceStats {
   top_qr_scans: number;
 }
 
+export interface AsciiGeneratePayload {
+  image_data: string;
+  custom_name?: string;
+  width?: number;
+  contrast?: number;
+  sharpness?: number;
+  invert?: boolean;
+  color_mode?: boolean;
+}
+
+export interface AsciiGenerateResponse {
+  ascii_text: string;
+  colored_rows?: [string, string][][] | null;
+  cols: number;
+  rows: number;
+  original_width: number;
+  original_height: number;
+  charset: string[];
+  name_chars: string[];
+  processing_ms: number;
+}
+

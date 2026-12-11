@@ -6,6 +6,8 @@ import {
   RoutingRule,
   ScanAnalytics,
   WorkspaceStats,
+  AsciiGeneratePayload,
+  AsciiGenerateResponse,
 } from "./types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
@@ -215,6 +217,33 @@ export const api = {
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: "Bulk generation failed" }));
       throw new Error(err.detail || "Bulk generation failed");
+    }
+    return res.blob();
+  },
+
+  // Stateless ASCII Art Studio (zero DB persistence)
+  async generateAscii(payload: AsciiGeneratePayload): Promise<AsciiGenerateResponse> {
+    const res = await fetch(`${BASE_URL}/api/ascii/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "ASCII generation failed" }));
+      throw new Error(err.detail || "ASCII generation failed");
+    }
+    return res.json();
+  },
+
+  async exportAsciiPng(payload: AsciiGeneratePayload): Promise<Blob> {
+    const res = await fetch(`${BASE_URL}/api/ascii/export/png`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "ASCII PNG export failed" }));
+      throw new Error(err.detail || "ASCII PNG export failed");
     }
     return res.blob();
   },

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { QrCode, LayoutGrid, PlusCircle, FileSpreadsheet } from "lucide-react";
+import { QrCode, LayoutGrid, PlusCircle, FileSpreadsheet, TerminalSquare } from "lucide-react";
 import { useStudioStore } from "@/lib/store";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
@@ -79,6 +79,19 @@ export function Header({ onOpenBulkModal, qrCount }: HeaderProps) {
                 {qrCount}
               </span>
             )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("ascii")}
+            className={cn(
+              "flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all",
+              activeTab === "ascii"
+                ? "bg-elevated text-ink shadow-sm"
+                : "text-ink-secondary hover:text-ink"
+            )}
+          >
+            <TerminalSquare className="h-3.5 w-3.5" />
+            <span>ASCII Art</span>
           </button>
         </nav>
 

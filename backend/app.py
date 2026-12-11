@@ -51,9 +51,11 @@ from backend.models import (
     BrandKitCreate,
     RoutingRuleCreate,
     RoutingRuleUpdate,
-    BulkQRCreateRequest
+    BulkQRCreateRequest,
+    AsciiGenerateRequest
 )
 from backend.qr_service import generate_qr_image, generate_qr_svg, generate_qr_pdf
+from backend.ascii_service import generate_ascii_art, render_ascii_to_png
 
 app = FastAPI(
     title="SmartQR Management API",
@@ -526,6 +528,51 @@ async def remove_brand_kit(kit_id: int):
         raise HTTPException(status_code=404, detail="Brand kit not found")
     delete_brand_kit(kit_id)
     return {"success": True, "message": "Brand kit deleted successfully"}
+
+# --- STATELESS ASCII ART ENGINE ENDPOINTS (ZERO DB STORAGE) ---
+
+@app.post("/api/ascii/generate")
+async def create_ascii_art(payload: AsciiGenerateRequest):
+    """
+    Convert an uploaded image to high-quality ASCII art strictly in memory.
+    Never saves images or outputs to the database or filesystem.
+    """
+    try:
+        return generate_ascii_art(
+            image_data=payload.image_data,
+            custom_name=payload.custom_name,
+            width=payload.width,
+            contrast=payload.contrast,
+            sharpness=payload.sharpness,
+            invert=payload.invert,
+            color_mode=payload.color_mode,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"ASCII conversion failed: {str(e)}")
+
+
+@app.post("/api/ascii/export/png")
+async def export_ascii_png(payload: AsciiGenerateRequest):
+    """
+    Render high-resolution shareable PNG from ASCII art purely in memory.
+    """
+    try:
+        png_bytes = render_ascii_to_png(
+            image_data=payload.image_data,
+            custom_name=payload.custom_name,
+            width=payload.width,
+            contrast=payload.contrast,
+            sharpness=payload.sharpness,
+            invert=payload.invert,
+            color_mode=payload.color_mode,
+        )
+        return Response(
+            content=png_bytes,
+            media_type="image/png",
+            headers={"Content-Disposition": 'attachment; filename="smartqr_ascii_art.png"'},
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"ASCII PNG export failed: {str(e)}")
 
 # --- ROUTING RULES API ENDPOINTS ---
 

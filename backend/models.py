@@ -201,3 +201,13 @@ class BulkQRCreateRequest(BaseModel):
     error_correction: str = Field(default="H")
     margin: int = Field(default=2)
     size: int = Field(default=800)
+
+
+class AsciiGenerateRequest(BaseModel):
+    image_data: str = Field(..., description="Base64 encoded image data URI (processed in RAM, never saved)")
+    custom_name: Optional[str] = Field(default="", description="Optional name whose lowercase unique chars merge into ASCII_CHARS")
+    width: int = Field(default=130, ge=40, le=260, description="Character columns width (higher = sharper detail)")
+    contrast: float = Field(default=1.25, ge=0.5, le=2.5)
+    sharpness: float = Field(default=1.4, ge=0.5, le=3.0)
+    invert: bool = Field(default=False, description="Invert luminance ramp (True for light canvas, False for dark canvas)")
+    color_mode: bool = Field(default=False, description="Return colored pixel-tinted ASCII spans")
