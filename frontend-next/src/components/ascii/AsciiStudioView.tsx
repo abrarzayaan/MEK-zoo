@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { AsciiBgFill, AsciiGenerateResponse } from "@/lib/types";
+import { AsciiGenerateResponse } from "@/lib/types";
 import { copyToClipboard, cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -77,7 +77,7 @@ async function compressImageInBrowser(
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas context unavailable");
 
-    ctx.fillStyle = "#111215";
+    ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, targetW, targetH);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
@@ -102,15 +102,14 @@ async function compressImageInBrowser(
 export function AsciiStudioView() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Source image & cached AI cutout (strictly in RAM)
+  // Source image & auto-generated white-background studio cutout (strictly in RAM)
   const [sourceImg, setSourceImg] = useState<CompressedImageInfo | null>(null);
-  const [cutoutDataUrl, setCutoutDataUrl] = useState<string | null>(null);
-  const [removeBgEnabled, setRemoveBgEnabled] = useState(false);
+  const [whiteBgDataUrl, setWhiteBgDataUrl] = useState<string | null>(null);
+  const [useWhiteBg, setUseWhiteBg] = useState(true);
   const [isRemovingBg, setIsRemovingBg] = useState(false);
-  const [bgFill, setBgFill] = useState<AsciiBgFill>("transparent");
   const [isDragging, setIsDragging] = useState(false);
 
-  // Controls
+  // Controls (invert=false by default: crisp White ASCII characters on Black canvas!)
   const [customName, setCustomName] = useState("");
   const [width, setWidth] = useState(130);
   const [contrast, setContrast] = useState(1.25);
@@ -137,8 +136,25 @@ export function AsciiStudioView() {
     return chars;
   }, [customName]);
 
-  const activeImageData = removeBgEnabled && cutoutDataUrl ? cutoutDataUrl : sourceImg?.dataUrl || null;
-  const effectiveBgFill: AsciiBgFill = removeBgEnabled && cutoutDataUrl ? bgFill : "original";
+  // The image fed into the ASCII engine:
+  // If Auto White BG is ON, wait for whiteBgDataUrl (never show messy un-cutout bg while cutting)
+  const activeImageData = useWhiteBg
+    ? whiteBgDataUrl
+    : sourceImg?.dataUrl || null;
+
+  const runWhiteBgPipeline = async (compressedDataUrl: string) => {
+    setIsRemovingBg(true);
+    try {
+      const res = await api.removeAsciiBackground(compressedDataUrl);
+      setWhiteBgDataUrl(res.cutout_data_url);
+      toast.success(`Background removed → White BG ready (${(res.processing_ms / 1000).toFixed(1)}s)`);
+    } catch (err: any) {
+      toast.error(err?.message || "Background removal failed — using original photo");
+      setUseWhiteBg(false);
+    } finally {
+      setIsRemovingBg(false);
+    }
+  };
 
   const processFile = async (file: File) => {
     if (!file.type.startsWith("image/")) {
@@ -149,54 +165,33 @@ export function AsciiStudioView() {
     try {
       const compressed = await compressImageInBrowser(file, 1200, 0.86);
       setSourceImg(compressed);
-      setCutoutDataUrl(null);
-      setRemoveBgEnabled(false);
-      toast.success("Image compressed in memory", {
-        description: `${formatBytes(compressed.originalBytes)} → ${formatBytes(compressed.compressedBytes)}`,
-      });
+      setWhiteBgDataUrl(null);
+      setResult(null);
+
+      // Automatically remove background & convert to clean White BG first!
+      if (useWhiteBg) {
+        await runWhiteBgPipeline(compressed.dataUrl);
+      }
     } catch (err: any) {
       toast.error(err?.message || "Failed to process image");
     }
   };
 
-  const handleToggleRemoveBg = async () => {
-    if (!sourceImg) return;
-
-    // If turning OFF, simply switch back to original image instantly
-    if (removeBgEnabled) {
-      setRemoveBgEnabled(false);
+  const handleToggleWhiteBg = async () => {
+    if (!sourceImg) {
+      setUseWhiteBg(!useWhiteBg);
       return;
     }
 
-    // If we already computed the cutout for this image in RAM, reuse instantly!
-    if (cutoutDataUrl) {
-      setRemoveBgEnabled(true);
+    if (useWhiteBg) {
+      setUseWhiteBg(false);
       return;
     }
 
-    // Otherwise run rembg AI once in RAM
-    setIsRemovingBg(true);
-    try {
-      const res = await api.removeAsciiBackground(sourceImg.dataUrl);
-      setCutoutDataUrl(res.cutout_data_url);
-      setRemoveBgEnabled(true);
-      setBgFill("transparent");
-      toast.success(`Background removed in ${(res.processing_ms / 1000).toFixed(1)}s`, {
-        description: "Cached in memory — switch White/Black/Clean Space instantly.",
-      });
-    } catch (err: any) {
-      toast.error(err?.message || "AI background removal failed");
-    } finally {
-      setIsRemovingBg(false);
+    setUseWhiteBg(true);
+    if (!whiteBgDataUrl) {
+      await runWhiteBgPipeline(sourceImg.dataUrl);
     }
-  };
-
-  const handleSelectBgFill = (mode: AsciiBgFill) => {
-    setBgFill(mode);
-    // Helpful smart canvas alignment: White BG looks crispest with Light Canvas (invert=true),
-    // Black BG looks crispest with Dark Canvas (invert=false).
-    if (mode === "white") setInvert(true);
-    if (mode === "black") setInvert(false);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -213,13 +208,12 @@ export function AsciiStudioView() {
 
   const clearImage = () => {
     setSourceImg(null);
-    setCutoutDataUrl(null);
-    setRemoveBgEnabled(false);
+    setWhiteBgDataUrl(null);
     setResult(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  // Auto-generate ASCII with debounce whenever active image or settings change
+  // Auto-generate ASCII whenever the white-BG image (or original) or controls change
   useEffect(() => {
     if (!activeImageData) return;
 
@@ -236,7 +230,7 @@ export function AsciiStudioView() {
           sharpness,
           invert,
           color_mode: colorMode,
-          bg_fill: effectiveBgFill,
+          bg_fill: "white",
         });
         if (!cancelled) {
           setResult(res);
@@ -255,7 +249,7 @@ export function AsciiStudioView() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [activeImageData, customName, width, contrast, sharpness, invert, colorMode, effectiveBgFill]);
+  }, [activeImageData, customName, width, contrast, sharpness, invert, colorMode]);
 
   const handleCopyText = async () => {
     if (!result?.ascii_text) return;
@@ -294,7 +288,7 @@ export function AsciiStudioView() {
         sharpness,
         invert,
         color_mode: colorMode,
-        bg_fill: effectiveBgFill,
+        bg_fill: "white",
       });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -326,7 +320,7 @@ export function AsciiStudioView() {
             </Badge>
           </div>
           <p className="text-xs text-ink-muted mt-1">
-            Upload any photo size — auto-compressed in memory with optional AI background removal & custom lowercase name characters.
+            Automatically removes background → converts to clean White Background → renders crisp ASCII art with your lowercase name characters.
           </p>
         </div>
       </div>
@@ -335,7 +329,7 @@ export function AsciiStudioView() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Controls (4 cols) */}
         <div className="lg:col-span-4 space-y-4">
-          {/* Upload + AI Background Removal Card */}
+          {/* Upload + Auto White BG Pipeline Card */}
           <Card>
             <CardContent className="p-5 space-y-4">
               <div className="flex items-center justify-between">
@@ -364,17 +358,21 @@ export function AsciiStudioView() {
 
               {sourceImg ? (
                 <div className="space-y-3">
-                  <div className="relative rounded-xl overflow-hidden border border-line bg-canvas p-2 flex items-center gap-3">
-                    <img
-                      src={removeBgEnabled && cutoutDataUrl ? cutoutDataUrl : sourceImg.dataUrl}
-                      alt="Uploaded preview"
-                      className={cn(
-                        "h-16 w-16 object-cover rounded-lg border border-line shrink-0",
-                        removeBgEnabled && bgFill === "white" && "bg-white",
-                        removeBgEnabled && bgFill === "black" && "bg-[#111215]",
-                        removeBgEnabled && bgFill === "transparent" && "bg-preview-grid"
+                  {/* Shows the actual White-BG processed photo being fed into ASCII! */}
+                  <div className="relative rounded-xl overflow-hidden border border-line bg-canvas p-2.5 flex items-center gap-3">
+                    <div className="relative h-16 w-16 rounded-lg border border-line bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                      <img
+                        src={useWhiteBg && whiteBgDataUrl ? whiteBgDataUrl : sourceImg.dataUrl}
+                        alt="Processed preview"
+                        className={cn(
+                          "h-full w-full object-cover",
+                          isRemovingBg && "opacity-40"
+                        )}
+                      />
+                      {isRemovingBg && (
+                        <Loader2 className="h-5 w-5 animate-spin text-emerald-500 absolute" />
                       )}
-                    />
+                    </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-medium text-ink truncate" title={sourceImg.fileName}>
                         {sourceImg.fileName}
@@ -386,71 +384,34 @@ export function AsciiStudioView() {
                         </span>
                       </p>
                       <p className="text-[10px] text-ink-subtle mt-0.5">
-                        {removeBgEnabled ? "AI Cutout Active (RAM)" : `${sourceImg.width}×${sourceImg.height}px buffer`}
+                        {isRemovingBg
+                          ? "Removing background → White BG..."
+                          : useWhiteBg && whiteBgDataUrl
+                          ? "White Background Applied ✓"
+                          : "Original Photo"}
                       </p>
                     </div>
                   </div>
 
-                  {/* AI Background Removal Toggle */}
-                  <div className="p-3 rounded-xl bg-canvas border border-line space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
+                  {/* Auto White Background Toggle */}
+                  <div className="p-3 rounded-xl bg-canvas border border-line flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-ink">
                         <Scissors className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                        <span className="text-xs font-medium text-ink truncate">
-                          AI Background Remover
-                        </span>
+                        <span>Auto White Background</span>
                       </div>
-                      <Button
-                        variant={removeBgEnabled ? "primary" : "outline"}
-                        size="xs"
-                        loading={isRemovingBg}
-                        onClick={handleToggleRemoveBg}
-                      >
-                        {isRemovingBg
-                          ? "Removing..."
-                          : removeBgEnabled
-                          ? "ON"
-                          : "Remove BG"}
-                      </Button>
-                    </div>
-
-                    {isRemovingBg && (
-                      <p className="text-[11px] text-ink-muted flex items-center gap-1.5">
-                        <Loader2 className="h-3 w-3 animate-spin text-emerald-400" />
-                        Isolating subject with local AI (first run downloads model once)...
+                      <p className="text-[10px] text-ink-muted mt-0.5">
+                        Removes clutter & sets pure white BG before ASCII
                       </p>
-                    )}
-
-                    {removeBgEnabled && cutoutDataUrl && (
-                      <div className="space-y-1.5 pt-1 border-t border-line">
-                        <span className="text-[10px] text-ink-muted uppercase tracking-wider font-medium">
-                          Background Style
-                        </span>
-                        <div className="grid grid-cols-3 gap-1.5">
-                          {(
-                            [
-                              { id: "transparent", label: "Clean Space" },
-                              { id: "white", label: "White BG" },
-                              { id: "black", label: "Black BG" },
-                            ] as { id: AsciiBgFill; label: string }[]
-                          ).map((opt) => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => handleSelectBgFill(opt.id)}
-                              className={cn(
-                                "py-1.5 px-2 rounded-lg border text-[11px] font-medium transition-all",
-                                bgFill === opt.id
-                                  ? "bg-emerald-500 text-zinc-950 font-semibold border-emerald-400"
-                                  : "bg-surface text-ink-secondary border-line hover:text-ink"
-                              )}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                    </div>
+                    <Button
+                      variant={useWhiteBg ? "primary" : "outline"}
+                      size="xs"
+                      loading={isRemovingBg}
+                      onClick={handleToggleWhiteBg}
+                    >
+                      {useWhiteBg ? "ON" : "OFF"}
+                    </Button>
                   </div>
 
                   <label
@@ -483,7 +444,7 @@ export function AsciiStudioView() {
                     Click or drop any image here
                   </span>
                   <span className="text-[11px] text-ink-muted mt-1">
-                    JPG, PNG, WebP • Any file size (auto-compressed)
+                    Auto-removes background → White BG → ASCII
                   </span>
                 </label>
               )}
@@ -646,13 +607,13 @@ export function AsciiStudioView() {
             <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-3 bg-surface">
               <div className="flex items-center gap-2.5">
                 <span className="text-xs font-semibold text-ink">ASCII Preview</span>
-                {isGenerating && (
+                {(isRemovingBg || isGenerating) && (
                   <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400">
                     <RefreshCw className="h-3 w-3 animate-spin" />
-                    Rendering...
+                    {isRemovingBg ? "Removing background → White BG..." : "Rendering ASCII..."}
                   </span>
                 )}
-                {result && !isGenerating && (
+                {result && !isGenerating && !isRemovingBg && (
                   <span className="text-[11px] font-mono text-ink-muted">
                     {result.cols}×{result.rows} • {result.processing_ms}ms
                   </span>
@@ -733,11 +694,11 @@ export function AsciiStudioView() {
                   <div className="h-14 w-14 rounded-2xl bg-surface border border-line text-emerald-400 flex items-center justify-center mx-auto">
                     <Sparkles className="h-6 w-6" />
                   </div>
-                  <h3 className="text-sm font-semibold text-ink">
-                    Upload an image to generate ASCII art
+                  <h3 className={cn("text-sm font-semibold", invert ? "text-zinc-900" : "text-ink")}>
+                    Upload a photo to create clean ASCII art
                   </h3>
-                  <p className="text-xs text-ink-muted leading-relaxed">
-                    Your photo is compressed locally in your browser and converted purely in RAM — nothing is ever saved to any database.
+                  <p className={cn("text-xs leading-relaxed", invert ? "text-zinc-500" : "text-ink-muted")}>
+                    We automatically remove the background, place your subject on a pure white studio background, and convert that clean image into ASCII art — purely in RAM.
                   </p>
                   <Button
                     variant="primary"
@@ -747,6 +708,13 @@ export function AsciiStudioView() {
                   >
                     Choose Photo
                   </Button>
+                </div>
+              ) : isRemovingBg ? (
+                <div className="flex flex-col items-center gap-2.5 text-xs py-16">
+                  <Loader2 className="h-6 w-6 animate-spin text-emerald-500" />
+                  <span className={invert ? "text-zinc-700 font-medium" : "text-ink font-medium"}>
+                    Step 1/2: Removing background & applying pure White BG...
+                  </span>
                 </div>
               ) : result ? (
                 <pre
@@ -772,9 +740,11 @@ export function AsciiStudioView() {
                     : result.ascii_text}
                 </pre>
               ) : (
-                <div className="flex flex-col items-center gap-2 text-ink-muted text-xs py-16">
-                  <RefreshCw className="h-5 w-5 animate-spin text-emerald-400" />
-                  <span>Converting image to high-detail ASCII...</span>
+                <div className="flex flex-col items-center gap-2 text-xs py-16">
+                  <RefreshCw className="h-5 w-5 animate-spin text-emerald-500" />
+                  <span className={invert ? "text-zinc-600" : "text-ink-muted"}>
+                    Step 2/2: Converting White-BG image to ASCII...
+                  </span>
                 </div>
               )}
             </div>

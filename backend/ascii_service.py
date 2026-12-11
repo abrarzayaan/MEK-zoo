@@ -106,8 +106,8 @@ def _decode_raw_image(image_data: str) -> Image.Image:
 def remove_image_background(image_data: str) -> Dict:
     """
     Stateless, in-memory AI background removal using rembg (U2-Net).
-    Compresses input to max 1024px edge for speed, removes background, and returns
-    a transparent RGBA PNG data URL purely in memory (zero DB/disk storage).
+    Removes the original background and composites the subject cleanly onto a
+    pure White (#FFFFFF) background image, purely in memory (zero DB/disk storage).
     """
     start = time.perf_counter()
     from rembg import remove
@@ -122,17 +122,22 @@ def remove_image_background(image_data: str) -> Dict:
     if cutout_rgba.mode != "RGBA":
         cutout_rgba = cutout_rgba.convert("RGBA")
 
+    # Composite cleanly onto a pure White (#FFFFFF) studio background
+    white_bg = Image.new("RGBA", cutout_rgba.size, (255, 255, 255, 255))
+    white_bg.paste(cutout_rgba, mask=cutout_rgba.split()[3])
+    white_rgb = white_bg.convert("RGB")
+
     buf = io.BytesIO()
-    cutout_rgba.save(buf, format="PNG", optimize=True)
-    png_bytes = buf.getvalue()
-    data_url = "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")
+    white_rgb.save(buf, format="JPEG", quality=92, optimize=True)
+    img_bytes = buf.getvalue()
+    data_url = "data:image/jpeg;base64," + base64.b64encode(img_bytes).decode("ascii")
 
     elapsed_ms = round((time.perf_counter() - start) * 1000, 1)
     return {
         "cutout_data_url": data_url,
-        "width": cutout_rgba.width,
-        "height": cutout_rgba.height,
-        "size_bytes": len(png_bytes),
+        "width": white_rgb.width,
+        "height": white_rgb.height,
+        "size_bytes": len(img_bytes),
         "processing_ms": elapsed_ms,
     }
 

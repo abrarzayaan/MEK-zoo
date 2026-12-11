@@ -533,9 +533,10 @@ async def remove_brand_kit(kit_id: int):
 # --- STATELESS ASCII ART ENGINE ENDPOINTS (ZERO DB STORAGE) ---
 
 @app.post("/api/ascii/remove-bg")
-async def strip_ascii_background(payload: AsciiRemoveBgRequest):
+def strip_ascii_background(payload: AsciiRemoveBgRequest):
     """
     Stateless, in-memory AI background removal (rembg U2-Net).
+    Runs in FastAPI threadpool so it never blocks the async event loop.
     Returns a transparent RGBA cutout PNG data URL; never writes to DB or disk.
     """
     try:
@@ -545,7 +546,7 @@ async def strip_ascii_background(payload: AsciiRemoveBgRequest):
 
 
 @app.post("/api/ascii/generate")
-async def create_ascii_art(payload: AsciiGenerateRequest):
+def create_ascii_art(payload: AsciiGenerateRequest):
     """
     Convert an uploaded image to high-quality ASCII art strictly in memory.
     Never saves images or outputs to the database or filesystem.
@@ -566,7 +567,7 @@ async def create_ascii_art(payload: AsciiGenerateRequest):
 
 
 @app.post("/api/ascii/export/png")
-async def export_ascii_png(payload: AsciiGenerateRequest):
+def export_ascii_png(payload: AsciiGenerateRequest):
     """
     Render high-resolution shareable PNG from ASCII art purely in memory.
     """
