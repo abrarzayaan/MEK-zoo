@@ -9,18 +9,17 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFont, ImageOps
 # Base character ramp from darkest ink to lightest ink
 BASE_ASCII_CHARS: List[str] = ["@", "#", "%", "?", "*", "+", ";", ":", ",", "."]
 
-# Cached rembg ONNX session (loaded once in RAM on first background-removal request)
-_REMBG_SESSION = None
+# Cached rembg ONNX sessions keyed by model name (loaded once in RAM)
+_REMBG_SESSIONS: Dict[str, object] = {}
 
 
-def _get_rembg_session():
+def _get_rembg_session(model_name: str = "birefnet-general"):
     """Lazily initialize and cache the rembg session in RAM."""
-    global _REMBG_SESSION
-    if _REMBG_SESSION is None:
+    if model_name not in _REMBG_SESSIONS:
         from rembg import new_session
 
-        _REMBG_SESSION = new_session("u2net")
-    return _REMBG_SESSION
+        _REMBG_SESSIONS[model_name] = new_session(model_name)
+    return _REMBG_SESSIONS[model_name]
 
 
 def _load_monospace_font(size: int) -> ImageFont.ImageFont:
@@ -103,24 +102,86 @@ def _decode_raw_image(image_data: str) -> Image.Image:
     return ImageOps.exif_transpose(img)
 
 
-def remove_image_background(image_data: str) -> Dict:
+def _auto_crop_subject(cutout_rgba: Image.Image, pad_ratio: float = 0.08) -> Image.Image:
     """
-    Stateless, in-memory AI background removal using rembg (U2-Net).
-    Generates BOTH a pure White (#FFFFFF) background image and a pure Dark (#0D0E11)
-    background image from a single AI pass, purely in memory (zero DB/disk storage).
+    Tightly frame the cut-out subject by trimming excess empty transparent border
+    while keeping clean studio padding around the subject for sharper ASCII detail.
+    """
+    alpha = cutout_rgba.split()[3]
+    # Threshold faint ghost pixels so bounding box ignores stray noise
+    mask = alpha.point(lambda p: 255 if p > 24 else 0)
+    bbox = mask.getbbox()
+    if not bbox:
+        return cutout_rgba
+
+    left, top, right, bottom = bbox
+    subj_w = max(1, right - left)
+    subj_h = max(1, bottom - top)
+
+    pad_x = int(subj_w * pad_ratio)
+    pad_y = int(subj_h * pad_ratio)
+
+    crop_box = (
+        max(0, left - pad_x),
+        max(0, top - pad_y),
+        min(cutout_rgba.width, right + pad_x),
+        min(cutout_rgba.height, bottom + pad_y),
+    )
+    return cutout_rgba.crop(crop_box)
+
+
+def remove_image_background(
+    image_data: str,
+    model_name: str = "birefnet-general",
+    auto_crop: bool = True,
+) -> Dict:
+    """
+    Studio-grade, stateless in-memory AI background removal using BiRefNet (SOTA)
+    with post_process_mask + PyMatting alpha matting for razor-sharp hair & edge accuracy.
+    Generates BOTH pure White (#FFFFFF) and pure Dark (#0D0E11) background images in one pass.
     """
     start = time.perf_counter()
     from rembg import remove
 
+    allowed_models = {"birefnet-general", "isnet-general-use", "u2net"}
+    safe_model = model_name if model_name in allowed_models else "birefnet-general"
+
     img = _decode_raw_image(image_data).convert("RGB")
-    max_edge = 1024
+    max_edge = 1280
     if max(img.size) > max_edge:
         img.thumbnail((max_edge, max_edge), Image.Resampling.LANCZOS)
 
-    session = _get_rembg_session()
-    cutout_rgba = remove(img, session=session)
+    session = _get_rembg_session(safe_model)
+
+    # First try with alpha_matting + post_process_mask for ultra-clean hair & collar edges;
+    # gracefully fall back to post_process_mask-only if an edge-case image fails matting.
+    try:
+        cutout_rgba = remove(
+            img,
+            session=session,
+            post_process_mask=True,
+            alpha_matting=True,
+            alpha_matting_foreground_threshold=240,
+            alpha_matting_background_threshold=15,
+            alpha_matting_erode_size=10,
+        )
+    except Exception:
+        cutout_rgba = remove(
+            img,
+            session=session,
+            post_process_mask=True,
+        )
+
     if cutout_rgba.mode != "RGBA":
         cutout_rgba = cutout_rgba.convert("RGBA")
+
+    # Clean tiny faint alpha halo specks (< 12 -> 0) for crisp white/dark compositing
+    r_ch, g_ch, b_ch, a_ch = cutout_rgba.split()
+    a_clean = a_ch.point(lambda p: 0 if p < 12 else p)
+    cutout_rgba = Image.merge("RGBA", (r_ch, g_ch, b_ch, a_clean))
+
+    if auto_crop:
+        cutout_rgba = _auto_crop_subject(cutout_rgba, pad_ratio=0.08)
 
     alpha_mask = cutout_rgba.split()[3]
 
@@ -129,7 +190,7 @@ def remove_image_background(image_data: str) -> Dict:
     white_canvas.paste(cutout_rgba, mask=alpha_mask)
     white_rgb = white_canvas.convert("RGB")
     white_buf = io.BytesIO()
-    white_rgb.save(white_buf, format="JPEG", quality=92, optimize=True)
+    white_rgb.save(white_buf, format="JPEG", quality=94, optimize=True)
     white_bytes = white_buf.getvalue()
     white_data_url = "data:image/jpeg;base64," + base64.b64encode(white_bytes).decode("ascii")
 
@@ -138,7 +199,7 @@ def remove_image_background(image_data: str) -> Dict:
     dark_canvas.paste(cutout_rgba, mask=alpha_mask)
     dark_rgb = dark_canvas.convert("RGB")
     dark_buf = io.BytesIO()
-    dark_rgb.save(dark_buf, format="JPEG", quality=92, optimize=True)
+    dark_rgb.save(dark_buf, format="JPEG", quality=94, optimize=True)
     dark_bytes = dark_buf.getvalue()
     dark_data_url = "data:image/jpeg;base64," + base64.b64encode(dark_bytes).decode("ascii")
 
@@ -147,6 +208,7 @@ def remove_image_background(image_data: str) -> Dict:
         "cutout_data_url": white_data_url,
         "white_bg_data_url": white_data_url,
         "dark_bg_data_url": dark_data_url,
+        "model_used": safe_model,
         "width": white_rgb.width,
         "height": white_rgb.height,
         "size_bytes": len(white_bytes),

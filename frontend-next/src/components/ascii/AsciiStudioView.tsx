@@ -108,6 +108,7 @@ export function AsciiStudioView() {
   const [darkBgDataUrl, setDarkBgDataUrl] = useState<string | null>(null);
   const [useCleanBg, setUseCleanBg] = useState(true);
   const [bgVariant, setBgVariant] = useState<"white" | "dark">("white");
+  const [autoCrop, setAutoCrop] = useState(true);
   const [isRemovingBg, setIsRemovingBg] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -144,14 +145,17 @@ export function AsciiStudioView() {
     ? activeCutoutUrl
     : sourceImg?.dataUrl || null;
 
-  const runCleanBgPipeline = async (compressedDataUrl: string) => {
+  const runCleanBgPipeline = async (compressedDataUrl: string, cropFlag: boolean = autoCrop) => {
     setIsRemovingBg(true);
     try {
-      const res = await api.removeAsciiBackground(compressedDataUrl);
+      const res = await api.removeAsciiBackground(compressedDataUrl, {
+        model_name: "birefnet-general",
+        auto_crop: cropFlag,
+      });
       setWhiteBgDataUrl(res.white_bg_data_url || res.cutout_data_url);
       setDarkBgDataUrl(res.dark_bg_data_url || res.cutout_data_url);
-      toast.success(`Background removed (${(res.processing_ms / 1000).toFixed(1)}s)`, {
-        description: "Toggle White BG / Dark BG anytime instantly.",
+      toast.success(`HD Cutout ready (${(res.processing_ms / 1000).toFixed(1)}s)`, {
+        description: "BiRefNet + Alpha Matting applied. Switch White/Dark BG instantly.",
       });
     } catch (err: any) {
       toast.error(err?.message || "Background removal failed — using original photo");
@@ -168,14 +172,14 @@ export function AsciiStudioView() {
     }
 
     try {
-      const compressed = await compressImageInBrowser(file, 1200, 0.86);
+      const compressed = await compressImageInBrowser(file, 1400, 0.94);
       setSourceImg(compressed);
       setWhiteBgDataUrl(null);
       setDarkBgDataUrl(null);
       setResult(null);
 
       if (useCleanBg) {
-        await runCleanBgPipeline(compressed.dataUrl);
+        await runCleanBgPipeline(compressed.dataUrl, autoCrop);
       }
     } catch (err: any) {
       toast.error(err?.message || "Failed to process image");
@@ -424,33 +428,51 @@ export function AsciiStudioView() {
                     </div>
 
                     {useCleanBg && (
-                      <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-line">
-                        <button
-                          type="button"
-                          onClick={() => setBgVariant("white")}
-                          className={cn(
-                            "py-1.5 px-2.5 rounded-lg border text-xs font-medium transition-all flex items-center justify-center gap-1.5",
-                            bgVariant === "white"
-                              ? "bg-emerald-500 text-zinc-950 font-semibold border-emerald-400"
-                              : "bg-surface text-ink-secondary border-line hover:text-ink"
-                          )}
-                        >
-                          <span className="h-2.5 w-2.5 rounded-full bg-white border border-black/20" />
-                          <span>White BG</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setBgVariant("dark")}
-                          className={cn(
-                            "py-1.5 px-2.5 rounded-lg border text-xs font-medium transition-all flex items-center justify-center gap-1.5",
-                            bgVariant === "dark"
-                              ? "bg-emerald-500 text-zinc-950 font-semibold border-emerald-400"
-                              : "bg-surface text-ink-secondary border-line hover:text-ink"
-                          )}
-                        >
-                          <span className="h-2.5 w-2.5 rounded-full bg-zinc-950 border border-white/30" />
-                          <span>Dark BG</span>
-                        </button>
+                      <div className="space-y-2.5 pt-1 border-t border-line">
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setBgVariant("white")}
+                            className={cn(
+                              "py-1.5 px-2.5 rounded-lg border text-xs font-medium transition-all flex items-center justify-center gap-1.5",
+                              bgVariant === "white"
+                                ? "bg-emerald-500 text-zinc-950 font-semibold border-emerald-400"
+                                : "bg-surface text-ink-secondary border-line hover:text-ink"
+                            )}
+                          >
+                            <span className="h-2.5 w-2.5 rounded-full bg-white border border-black/20" />
+                            <span>White BG</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBgVariant("dark")}
+                            className={cn(
+                              "py-1.5 px-2.5 rounded-lg border text-xs font-medium transition-all flex items-center justify-center gap-1.5",
+                              bgVariant === "dark"
+                                ? "bg-emerald-500 text-zinc-950 font-semibold border-emerald-400"
+                                : "bg-surface text-ink-secondary border-line hover:text-ink"
+                            )}
+                          >
+                            <span className="h-2.5 w-2.5 rounded-full bg-zinc-950 border border-white/30" />
+                            <span>Dark BG</span>
+                          </button>
+                        </div>
+
+                        <label className="flex items-center justify-between gap-2 cursor-pointer text-[11px] text-ink-secondary">
+                          <span>Auto-crop subject (BiRefNet HD)</span>
+                          <input
+                            type="checkbox"
+                            checked={autoCrop}
+                            onChange={(e) => {
+                              const nextVal = e.target.checked;
+                              setAutoCrop(nextVal);
+                              if (sourceImg) {
+                                runCleanBgPipeline(sourceImg.dataUrl, nextVal);
+                              }
+                            }}
+                            className="h-3.5 w-3.5 rounded border-line accent-emerald-500"
+                          />
+                        </label>
                       </div>
                     )}
                   </div>

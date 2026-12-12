@@ -535,12 +535,15 @@ async def remove_brand_kit(kit_id: int):
 @app.post("/api/ascii/remove-bg")
 def strip_ascii_background(payload: AsciiRemoveBgRequest):
     """
-    Stateless, in-memory AI background removal (rembg U2-Net).
+    Studio-grade stateless in-memory AI background removal (BiRefNet + Alpha Matting).
     Runs in FastAPI threadpool so it never blocks the async event loop.
-    Returns a transparent RGBA cutout PNG data URL; never writes to DB or disk.
     """
     try:
-        return remove_image_background(payload.image_data)
+        return remove_image_background(
+            image_data=payload.image_data,
+            model_name=payload.model_name,
+            auto_crop=payload.auto_crop,
+        )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Background removal failed: {str(e)}")
 

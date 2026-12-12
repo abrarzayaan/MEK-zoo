@@ -216,3 +216,5 @@ class AsciiGenerateRequest(BaseModel):
 
 class AsciiRemoveBgRequest(BaseModel):
     image_data: str = Field(..., description="Base64 encoded image data URI for stateless AI background removal")
+    model_name: str = Field(default="birefnet-general", description="'birefnet-general' (highest accuracy) or 'isnet-general-use' (fast)")
+    auto_crop: bool = Field(default=True, description="Trim excess empty margins around subject for sharper ASCII detail")

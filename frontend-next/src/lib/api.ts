@@ -223,11 +223,18 @@ export const api = {
   },
 
   // Stateless ASCII Art Studio (zero DB persistence)
-  async removeAsciiBackground(image_data: string): Promise<AsciiRemoveBgResponse> {
+  async removeAsciiBackground(
+    image_data: string,
+    options?: { model_name?: string; auto_crop?: boolean }
+  ): Promise<AsciiRemoveBgResponse> {
     const res = await fetch(`${BASE_URL}/api/ascii/remove-bg`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ image_data }),
+      body: JSON.stringify({
+        image_data,
+        model_name: options?.model_name ?? "birefnet-general",
+        auto_crop: options?.auto_crop ?? true,
+      }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: "Background removal failed" }));
