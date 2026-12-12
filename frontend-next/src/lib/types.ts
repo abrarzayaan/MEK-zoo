@@ -163,6 +163,7 @@ export interface WorkspaceStats {
 }
 
 export type AsciiBgFill = "original" | "transparent" | "white" | "black";
+export type AsciiExportPreset = "original" | "desktop" | "tablet" | "mobile";
 
 export interface AsciiGeneratePayload {
   image_data: string;
@@ -173,6 +174,7 @@ export interface AsciiGeneratePayload {
   invert?: boolean;
   color_mode?: boolean;
   bg_fill?: AsciiBgFill;
+  preset?: AsciiExportPreset;
 }
 
 export interface AsciiRemoveBgResponse {
@@ -194,6 +196,8 @@ export interface AsciiGenerateResponse {
   original_height: number;
   charset: string[];
   name_chars: string[];
+  signature?: string;
+  signature_pos?: { row: number; col: number } | null;
   processing_ms: number;
 }
 

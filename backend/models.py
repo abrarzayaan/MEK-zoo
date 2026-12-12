@@ -212,6 +212,7 @@ class AsciiGenerateRequest(BaseModel):
     invert: bool = Field(default=False, description="Invert luminance ramp (True for light canvas, False for dark canvas)")
     color_mode: bool = Field(default=False, description="Return colored pixel-tinted ASCII spans")
     bg_fill: str = Field(default="original", description="'original', 'white', 'black', or 'transparent' (empty space)")
+    preset: str = Field(default="original", description="PNG export preset: 'original', 'desktop' (2560x1440), 'tablet' (2048x2732), 'mobile' (1440x3120)")
 
 
 class AsciiRemoveBgRequest(BaseModel):

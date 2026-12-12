@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useMemo } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   Upload,
   Copy,
@@ -17,10 +17,13 @@ import {
   FileText,
   Scissors,
   Loader2,
+  Monitor,
+  Tablet,
+  Smartphone,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { AsciiGenerateResponse } from "@/lib/types";
+import { AsciiExportPreset, AsciiGenerateResponse } from "@/lib/types";
 import { copyToClipboard, cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -102,11 +105,11 @@ async function compressImageInBrowser(
 export function AsciiStudioView() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Source image & auto-generated studio cutouts (White BG + Dark BG, strictly in RAM)
+  // Source image & optional on-demand studio cutouts (OFF by default for instant ASCII!)
   const [sourceImg, setSourceImg] = useState<CompressedImageInfo | null>(null);
   const [whiteBgDataUrl, setWhiteBgDataUrl] = useState<string | null>(null);
   const [darkBgDataUrl, setDarkBgDataUrl] = useState<string | null>(null);
-  const [useCleanBg, setUseCleanBg] = useState(true);
+  const [useCleanBg, setUseCleanBg] = useState(false);
   const [bgVariant, setBgVariant] = useState<"white" | "dark">("white");
   const [autoCrop, setAutoCrop] = useState(true);
   const [isRemovingBg, setIsRemovingBg] = useState(false);
@@ -124,20 +127,8 @@ export function AsciiStudioView() {
   // Output state
   const [result, setResult] = useState<AsciiGenerateResponse | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [isExportingPng, setIsExportingPng] = useState(false);
+  const [exportingPreset, setExportingPreset] = useState<AsciiExportPreset | null>(null);
   const [copied, setCopied] = useState(false);
-
-  const extractedLowercaseChars = useMemo(() => {
-    const seen = new Set<string>();
-    const chars: string[] = [];
-    for (const ch of customName.toLowerCase()) {
-      if (ch.trim() && !seen.has(ch)) {
-        seen.add(ch);
-        chars.push(ch);
-      }
-    }
-    return chars;
-  }, [customName]);
 
   // The image fed into the ASCII engine (switches instantly between White BG and Dark BG)
   const activeCutoutUrl = bgVariant === "dark" ? darkBgDataUrl : whiteBgDataUrl;
@@ -155,7 +146,7 @@ export function AsciiStudioView() {
       setWhiteBgDataUrl(res.white_bg_data_url || res.cutout_data_url);
       setDarkBgDataUrl(res.dark_bg_data_url || res.cutout_data_url);
       toast.success(`HD Cutout ready (${(res.processing_ms / 1000).toFixed(1)}s)`, {
-        description: "BiRefNet + Alpha Matting applied. Switch White/Dark BG instantly.",
+        description: "BiRefNet HD applied. Switch White/Dark BG instantly.",
       });
     } catch (err: any) {
       toast.error(err?.message || "Background removal failed — using original photo");
@@ -176,11 +167,11 @@ export function AsciiStudioView() {
       setSourceImg(compressed);
       setWhiteBgDataUrl(null);
       setDarkBgDataUrl(null);
+      setUseCleanBg(false);
       setResult(null);
-
-      if (useCleanBg) {
-        await runCleanBgPipeline(compressed.dataUrl, autoCrop);
-      }
+      toast.success("Image ready — generating instant ASCII", {
+        description: `${formatBytes(compressed.originalBytes)} → ${formatBytes(compressed.compressedBytes)}`,
+      });
     } catch (err: any) {
       toast.error(err?.message || "Failed to process image");
     }
@@ -286,9 +277,9 @@ export function AsciiStudioView() {
     toast.success("Downloaded .txt file");
   };
 
-  const handleDownloadPng = async () => {
+  const handleDownloadPng = async (preset: AsciiExportPreset = "original") => {
     if (!activeImageData) return;
-    setIsExportingPng(true);
+    setExportingPreset(preset);
     try {
       const blob = await api.exportAsciiPng({
         image_data: activeImageData,
@@ -299,21 +290,34 @@ export function AsciiStudioView() {
         invert,
         color_mode: colorMode,
         bg_fill: "white",
+        preset,
       });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
       const base = sourceImg?.fileName.replace(/\.[^.]+$/, "") || "ascii-art";
-      link.download = `${base}-ascii-hd.png`;
+      const suffixMap: Record<AsciiExportPreset, string> = {
+        original: "hd",
+        desktop: "desktop-2k-2560x1440",
+        tablet: "tablet-2k-2048x2732",
+        mobile: "mobile-2k-1440x3120",
+      };
+      const labelMap: Record<AsciiExportPreset, string> = {
+        original: "Original HD PNG",
+        desktop: "Desktop 2K Wallpaper (2560×1440)",
+        tablet: "Tablet 2K Wallpaper (2048×2732)",
+        mobile: "Mobile 2K Wallpaper (1440×3120)",
+      };
+      link.download = `${base}-ascii-${suffixMap[preset]}.png`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      toast.success("Downloaded HD ASCII PNG");
+      toast.success(`Downloaded ${labelMap[preset]}`);
     } catch (err: any) {
       toast.error(err?.message || "Failed to export PNG");
     } finally {
-      setIsExportingPng(false);
+      setExportingPreset(null);
     }
   };
 
@@ -330,7 +334,7 @@ export function AsciiStudioView() {
             </Badge>
           </div>
           <p className="text-xs text-ink-muted mt-1">
-            Automatically removes background → converts to clean White Background → renders crisp ASCII art with your lowercase name characters.
+            Upload any photo for instant ASCII art with an optional hidden lowercase name signature and AI White/Dark background filter.
           </p>
         </div>
       </div>
@@ -423,7 +427,7 @@ export function AsciiStudioView() {
                         loading={isRemovingBg}
                         onClick={handleToggleCleanBg}
                       >
-                        {useCleanBg ? "ON" : "OFF"}
+                        {isRemovingBg ? "Processing..." : useCleanBg ? "ON" : "Remove BG"}
                       </Button>
                     </div>
 
@@ -507,61 +511,60 @@ export function AsciiStudioView() {
                     Click or drop any image here
                   </span>
                   <span className="text-[11px] text-ink-muted mt-1">
-                    Auto-removes background → White BG → ASCII
+                    Instant ASCII conversion • Optional AI BG filter
                   </span>
                 </label>
               )}
             </CardContent>
           </Card>
 
-          {/* Custom Name & Charset Card */}
+          {/* Custom Name Signature & Base Charset Card */}
           <Card>
             <CardContent className="p-5 space-y-4">
               <div>
                 <Label htmlFor="ascii-custom-name">
-                  Custom Name Characters (auto-lowercase)
+                  Hidden Name Signature (auto-lowercase)
                 </Label>
                 <Input
                   id="ascii-custom-name"
                   value={customName}
                   onChange={(e) => setCustomName(e.target.value.toLowerCase())}
-                  placeholder="e.g. abrar, smartqr..."
+                  placeholder="Enter your name (optional)"
                   maxLength={40}
                   className="font-mono lowercase"
                 />
                 <p className="text-[11px] text-ink-muted mt-1.5">
-                  Each unique lowercase letter is merged into{" "}
-                  <code className="text-ink-secondary">ASCII_CHARS</code> and density-sorted for maximum clarity.
+                  Embedded <strong className="text-ink-secondary">once</strong> in exact lowercase sequence (spaces replaced with{" "}
+                  <code className="text-ink-secondary">_</code>) inside the main subject. The rest of the art uses only{" "}
+                  <code className="text-ink-secondary">ASCII_CHARS</code>.
                 </p>
               </div>
 
+              {result?.signature && (
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-[11px]">
+                  <span className="text-ink-secondary">Signature Embedded (1×)</span>
+                  <code className="font-mono text-emerald-300 font-semibold">
+                    {result.signature}
+                  </code>
+                </div>
+              )}
+
               <div className="space-y-1.5 pt-1">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-ink-muted">Active Character Palette</span>
+                  <span className="text-ink-muted">Base ASCII Palette</span>
                   <span className="font-mono text-ink-subtle">
-                    {result?.charset?.length || BASE_ASCII_CHARS.length + extractedLowercaseChars.length} chars
+                    {BASE_ASCII_CHARS.length} chars
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1 p-2.5 rounded-xl bg-canvas border border-line font-mono text-xs">
-                  {(result?.charset || [...BASE_ASCII_CHARS, ...extractedLowercaseChars]).map(
-                    (ch, idx) => {
-                      const isFromName = extractedLowercaseChars.includes(ch);
-                      return (
-                        <span
-                          key={`${ch}-${idx}`}
-                          className={cn(
-                            "h-6 min-w-[24px] px-1.5 rounded-md flex items-center justify-center border text-[11px]",
-                            isFromName
-                              ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35 font-semibold"
-                              : "bg-surface text-ink-secondary border-line"
-                          )}
-                          title={isFromName ? "Added from your name" : "Base ASCII_CHARS"}
-                        >
-                          {ch}
-                        </span>
-                      );
-                    }
-                  )}
+                  {(result?.charset || BASE_ASCII_CHARS).map((ch, idx) => (
+                    <span
+                      key={`${ch}-${idx}`}
+                      className="h-6 min-w-[24px] px-1.5 rounded-md flex items-center justify-center border text-[11px] bg-surface text-ink-secondary border-line"
+                    >
+                      {ch}
+                    </span>
+                  ))}
                 </div>
               </div>
             </CardContent>
@@ -735,12 +738,62 @@ export function AsciiStudioView() {
                 <Button
                   variant="primary"
                   size="sm"
-                  disabled={!activeImageData}
-                  loading={isExportingPng}
-                  onClick={handleDownloadPng}
+                  disabled={!activeImageData || exportingPreset !== null}
+                  loading={exportingPreset === "original"}
+                  onClick={() => handleDownloadPng("original")}
                   leftIcon={<Download className="h-3.5 w-3.5" />}
                 >
                   HD PNG
+                </Button>
+              </div>
+            </div>
+
+            {/* 2K Framed Wallpaper Export Strip */}
+            <div className="px-4 py-2.5 border-b border-line bg-canvas/70 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold text-ink-secondary">
+                  2K Framed Wallpapers
+                </span>
+                <span className="hidden sm:inline text-[11px] text-ink-muted">
+                  (Auto-centered subject • Seamless background)
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="xs"
+                  disabled={!activeImageData || exportingPreset !== null}
+                  loading={exportingPreset === "desktop"}
+                  onClick={() => handleDownloadPng("desktop")}
+                  leftIcon={<Monitor className="h-3.5 w-3.5 text-emerald-400" />}
+                >
+                  Desktop 2K
+                  <span className="text-[10px] font-mono text-ink-muted ml-0.5">2560×1440</span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="xs"
+                  disabled={!activeImageData || exportingPreset !== null}
+                  loading={exportingPreset === "tablet"}
+                  onClick={() => handleDownloadPng("tablet")}
+                  leftIcon={<Tablet className="h-3.5 w-3.5 text-emerald-400" />}
+                >
+                  Tablet 2K
+                  <span className="text-[10px] font-mono text-ink-muted ml-0.5">2048×2732</span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="xs"
+                  disabled={!activeImageData || exportingPreset !== null}
+                  loading={exportingPreset === "mobile"}
+                  onClick={() => handleDownloadPng("mobile")}
+                  leftIcon={<Smartphone className="h-3.5 w-3.5 text-emerald-400" />}
+                >
+                  Mobile 2K
+                  <span className="text-[10px] font-mono text-ink-muted ml-0.5">1440×3120</span>
                 </Button>
               </div>
             </div>
@@ -761,7 +814,7 @@ export function AsciiStudioView() {
                     Upload a photo to create clean ASCII art
                   </h3>
                   <p className={cn("text-xs leading-relaxed", invert ? "text-zinc-500" : "text-ink-muted")}>
-                    We automatically remove the background, place your subject on a pure white studio background, and convert that clean image into ASCII art — purely in RAM.
+                    Your photo converts into crisp ASCII art instantly in RAM — nothing is saved to any database, and you can apply the AI White/Dark BG filter whenever you like.
                   </p>
                   <Button
                     variant="primary"

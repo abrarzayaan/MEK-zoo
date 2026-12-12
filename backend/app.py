@@ -572,7 +572,8 @@ def create_ascii_art(payload: AsciiGenerateRequest):
 @app.post("/api/ascii/export/png")
 def export_ascii_png(payload: AsciiGenerateRequest):
     """
-    Render high-resolution shareable PNG from ASCII art purely in memory.
+    Render high-resolution shareable PNG (Original HD or 2K Desktop/Tablet/Mobile Wallpaper)
+    purely in memory with centered subject framing and seamless background extension.
     """
     try:
         png_bytes = render_ascii_to_png(
@@ -584,11 +585,14 @@ def export_ascii_png(payload: AsciiGenerateRequest):
             invert=payload.invert,
             color_mode=payload.color_mode,
             bg_fill=payload.bg_fill,
+            preset=payload.preset,
         )
+        safe_preset = payload.preset.lower() if payload.preset else "original"
+        filename = f"smartqr_ascii_{safe_preset}_2k.png" if safe_preset != "original" else "smartqr_ascii_hd.png"
         return Response(
             content=png_bytes,
             media_type="image/png",
-            headers={"Content-Disposition": 'attachment; filename="smartqr_ascii_art.png"'},
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"ASCII PNG export failed: {str(e)}")
