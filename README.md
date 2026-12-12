@@ -262,4 +262,7 @@ For in-depth technical details and development tracking, refer to:
 
 ## 📄 License
 
-This project is licensed under the **MIT License**. You are free to modify, distribute, and self-host this platform for personal or commercial use.
+This project is licensed under the **MIT License**. You are free to modify, distribute, and self-host this platform for personal or commercial use. 
+
+For cloudflared: 
+npx cloudflared tunnel --url  http://localhost:3000

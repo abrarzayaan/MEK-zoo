@@ -48,17 +48,17 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
         className={cn(
-          "bg-surface border border-line rounded-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-modal",
+          "bg-surface border border-line rounded-2xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-modal",
           widthMap[maxWidth]
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-line shrink-0">
+        <div className="flex items-start justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-line shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             {icon && (
               <div className="h-9 w-9 rounded-xl bg-elevated border border-line text-emerald-400 flex items-center justify-center shrink-0">
@@ -83,10 +83,10 @@ export function Modal({
           </Button>
         </div>
 
-        <div className="p-6 overflow-y-auto flex-1">{children}</div>
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1">{children}</div>
 
         {footer && (
-          <div className="flex items-center justify-end gap-2 px-6 py-3.5 border-t border-line bg-canvas/60 shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-2 px-4 sm:px-6 py-3 sm:py-3.5 border-t border-line bg-canvas/60 shrink-0">
             {footer}
           </div>
         )}

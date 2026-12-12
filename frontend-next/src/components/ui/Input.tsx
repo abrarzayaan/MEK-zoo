@@ -23,7 +23,7 @@ export const Input = React.forwardRef<
   <input
     ref={ref}
     className={cn(
-      "w-full h-10 rounded-xl border border-line bg-canvas px-3.5 text-sm text-ink",
+      "w-full h-10 rounded-xl border border-line bg-canvas px-3.5 text-base sm:text-sm text-ink",
       "placeholder:text-ink-subtle transition-all duration-150",
       "hover:border-line-strong focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-500/15",
       "disabled:opacity-50 disabled:cursor-not-allowed",
@@ -41,7 +41,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      "w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink",
+      "w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-base sm:text-sm text-ink",
       "placeholder:text-ink-subtle transition-all duration-150 resize-none",
       "hover:border-line-strong focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-500/15",
       "disabled:opacity-50",
@@ -59,7 +59,7 @@ export const Select = React.forwardRef<
   <select
     ref={ref}
     className={cn(
-      "w-full h-10 rounded-xl border border-line bg-canvas px-3 text-sm text-ink",
+      "w-full h-10 rounded-xl border border-line bg-canvas px-3 text-base sm:text-sm text-ink",
       "transition-all duration-150",
       "hover:border-line-strong focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-500/15",
       className

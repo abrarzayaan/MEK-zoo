@@ -186,8 +186,8 @@ export function AnalyticsModal({ qrId, qrTitle, onClose }: AnalyticsModalProps) 
                 <Calendar className="h-3.5 w-3.5 text-ink-muted" />
                 <span>Recent Scans</span>
               </div>
-              <div className="rounded-xl border border-line overflow-hidden font-mono text-[11px]">
-                <table className="w-full text-left">
+              <div className="rounded-xl border border-line overflow-x-auto font-mono text-[11px]">
+                <table className="w-full min-w-[460px] text-left">
                   <thead>
                     <tr className="border-b border-line bg-canvas text-ink-muted">
                       <th className="py-2 px-3 font-medium">Time</th>

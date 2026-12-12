@@ -73,13 +73,13 @@ export default function Home() {
         qrCount={qrs.length}
       />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8">
         {activeTab === "studio" ? (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
             {/* Left Column: Clean 3-Step Guided Builder */}
-            <div className="lg:col-span-7 space-y-5">
+            <div className="lg:col-span-7 space-y-4 sm:space-y-5">
               {/* Stepper Bar */}
-              <div className="bg-surface border border-line rounded-2xl p-1.5 shadow-card grid grid-cols-3 gap-1.5">
+              <div className="bg-surface border border-line rounded-2xl p-1 sm:p-1.5 shadow-card grid grid-cols-3 gap-1 sm:gap-1.5">
                 {STUDIO_STEPS.map((s) => {
                   const isActive = step === s.id;
                   return (
@@ -88,7 +88,7 @@ export default function Home() {
                       type="button"
                       onClick={() => setStep(s.id)}
                       className={cn(
-                        "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-medium transition-all",
+                        "flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-medium transition-all",
                         isActive
                           ? "bg-emerald-500 text-zinc-950 font-semibold shadow-sm"
                           : "text-ink-secondary hover:text-ink hover:bg-canvas"
@@ -96,7 +96,7 @@ export default function Home() {
                     >
                       <span
                         className={cn(
-                          "h-5 w-5 rounded-full text-[11px] font-semibold flex items-center justify-center shrink-0",
+                          "h-4 w-4 sm:h-5 sm:w-5 rounded-full text-[10px] sm:text-[11px] font-semibold flex items-center justify-center shrink-0",
                           isActive
                             ? "bg-zinc-950/20 text-zinc-950"
                             : "bg-elevated text-ink-secondary"
@@ -104,7 +104,7 @@ export default function Home() {
                       >
                         {s.num}
                       </span>
-                      <span>{s.label}</span>
+                      <span className="truncate">{s.label}</span>
                     </button>
                   );
                 })}
@@ -112,7 +112,7 @@ export default function Home() {
 
               {/* Active Step Card */}
               <Card>
-                <CardContent className="p-6">
+                <CardContent className="p-4 sm:p-6">
                   {step === "content" && (
                     <div className="space-y-6">
                       <div>
@@ -152,7 +152,7 @@ export default function Home() {
                       <BrandKitBar onOpenSaveKitModal={() => setIsSaveKitOpen(true)} />
 
                       {/* Clean Design Sub-Tabs */}
-                      <div className="flex items-center gap-1.5 border-b border-line pb-3 overflow-x-auto">
+                      <div className="grid grid-cols-4 sm:flex sm:items-center gap-1.5 border-b border-line pb-3">
                         {DESIGN_TABS.map((t) => {
                           const Icon = t.icon;
                           const isActive = designTab === t.id;
@@ -162,10 +162,13 @@ export default function Home() {
                               variant={isActive ? "secondary" : "ghost"}
                               size="sm"
                               onClick={() => setDesignTab(t.id)}
-                              leftIcon={<Icon className="h-3.5 w-3.5" />}
-                              className={cn(isActive && "text-ink font-semibold")}
+                              leftIcon={<Icon className="h-3.5 w-3.5 shrink-0" />}
+                              className={cn(
+                                "px-2 sm:px-3 text-[11px] sm:text-xs",
+                                isActive && "text-ink font-semibold"
+                              )}
                             >
-                              {t.label}
+                              <span className="truncate">{t.label}</span>
                             </Button>
                           );
                         })}
@@ -186,9 +189,10 @@ export default function Home() {
                         {designTab === "frame" && <CtaFrameCustom />}
                       </div>
 
-                      <div className="pt-4 border-t border-line flex items-center justify-between">
+                      <div className="pt-4 border-t border-line flex flex-wrap items-center justify-between gap-2">
                         <Button
                           variant="outline"
+                          size="sm"
                           onClick={() => setStep("content")}
                           leftIcon={<ArrowLeft className="h-4 w-4" />}
                         >
@@ -196,10 +200,11 @@ export default function Home() {
                         </Button>
                         <Button
                           variant="primary"
+                          size="sm"
                           onClick={() => setStep("settings")}
                           rightIcon={<ArrowRight className="h-4 w-4" />}
                         >
-                          Next: Settings (Optional)
+                          Next: Settings
                         </Button>
                       </div>
                     </div>
@@ -220,16 +225,20 @@ export default function Home() {
                         onOpenNewFolderModal={() => setIsNewFolderOpen(true)}
                       />
 
-                      <div className="pt-4 border-t border-line flex items-center justify-between">
+                      <div className="pt-4 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <Button
                           variant="outline"
+                          size="sm"
                           onClick={() => setStep("design")}
                           leftIcon={<ArrowLeft className="h-4 w-4" />}
+                          className="self-start"
                         >
                           Back to Design
                         </Button>
                         <span className="text-xs text-ink-muted">
-                          Ready? Click <strong className="text-ink">Save QR Code</strong> on the right.
+                          Ready? Click <strong className="text-ink">Save QR Code</strong>{" "}
+                          <span className="hidden lg:inline">on the right.</span>
+                          <span className="lg:hidden">below.</span>
                         </span>
                       </div>
                     </div>

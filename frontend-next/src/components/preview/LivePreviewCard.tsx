@@ -68,9 +68,9 @@ export function LivePreviewCard() {
   }, []);
 
   return (
-    <div className="sticky top-24 space-y-4">
+    <div className="lg:sticky lg:top-24 space-y-4">
       <Card>
-        <CardContent className="p-5 space-y-4">
+        <CardContent className="p-4 sm:p-5 space-y-4">
           {/* Top Bar */}
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-ink">Live Preview</span>

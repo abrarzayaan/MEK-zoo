@@ -155,12 +155,13 @@ export function ExportBar({ previewBlob }: ExportBarProps) {
       </Button>
 
       {/* Download Format Row */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
         <Button
           variant="outline"
           size="sm"
           onClick={() => handleDownloadPng(1200)}
-          leftIcon={<Download className="h-3.5 w-3.5 text-ink-muted" />}
+          leftIcon={<Download className="h-3.5 w-3.5 text-ink-muted shrink-0" />}
+          className="px-2 sm:px-3 text-[11px] sm:text-xs"
         >
           PNG
         </Button>
@@ -169,7 +170,8 @@ export function ExportBar({ previewBlob }: ExportBarProps) {
           variant="outline"
           size="sm"
           onClick={handleDownloadSvg}
-          leftIcon={<FileDown className="h-3.5 w-3.5 text-ink-muted" />}
+          leftIcon={<FileDown className="h-3.5 w-3.5 text-ink-muted shrink-0" />}
+          className="px-2 sm:px-3 text-[11px] sm:text-xs"
         >
           SVG
         </Button>
@@ -178,9 +180,10 @@ export function ExportBar({ previewBlob }: ExportBarProps) {
           variant="outline"
           size="sm"
           onClick={handleDownloadPdf}
-          leftIcon={<Printer className="h-3.5 w-3.5 text-ink-muted" />}
+          leftIcon={<Printer className="h-3.5 w-3.5 text-ink-muted shrink-0" />}
+          className="px-2 sm:px-3 text-[11px] sm:text-xs"
         >
-          Print PDF
+          PDF
         </Button>
       </div>
 

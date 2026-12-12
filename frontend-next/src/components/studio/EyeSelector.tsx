@@ -34,7 +34,7 @@ export function EyeSelector() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <Label>Corner Outer Frame</Label>
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             {EYE_FRAMES.map((f) => (
               <button
                 key={f.id}
@@ -55,7 +55,7 @@ export function EyeSelector() {
 
         <div>
           <Label>Corner Inner Dot</Label>
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             {EYE_BALLS.map((b) => (
               <button
                 key={b.id}

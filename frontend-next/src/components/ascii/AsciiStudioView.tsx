@@ -104,6 +104,7 @@ async function compressImageInBrowser(
 
 export function AsciiStudioView() {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewBoxRef = useRef<HTMLDivElement>(null);
 
   // Source image & optional on-demand studio cutouts (OFF by default for instant ASCII!)
   const [sourceImg, setSourceImg] = useState<CompressedImageInfo | null>(null);
@@ -122,7 +123,14 @@ export function AsciiStudioView() {
   const [sharpness, setSharpness] = useState(1.4);
   const [colorMode, setColorMode] = useState(false);
   const [invert, setInvert] = useState(false);
-  const [fontSize, setFontSize] = useState(7);
+  const [fontSize, setFontSize] = useState(6);
+
+  const computeFitFontSize = (cols: number) => {
+    const boxW = previewBoxRef.current?.clientWidth || (typeof window !== "undefined" ? Math.min(window.innerWidth - 48, 720) : 720);
+    // Monospace character width is ~0.605 * fontSize
+    const ideal = (boxW - 28) / Math.max(1, cols * 0.61);
+    return Math.max(2.5, Math.min(9, Math.floor(ideal * 2) / 2));
+  };
 
   // Output state
   const [result, setResult] = useState<AsciiGenerateResponse | null>(null);
@@ -163,7 +171,7 @@ export function AsciiStudioView() {
     }
 
     try {
-      const compressed = await compressImageInBrowser(file, 1400, 0.94);
+      const compressed = await compressImageInBrowser(file, 1000, 0.85);
       setSourceImg(compressed);
       setWhiteBgDataUrl(null);
       setDarkBgDataUrl(null);
@@ -235,7 +243,7 @@ export function AsciiStudioView() {
         });
         if (!cancelled) {
           setResult(res);
-          if (width >= 180 && fontSize > 6) setFontSize(5);
+          setFontSize(computeFitFontSize(res.cols));
         }
       } catch (err: any) {
         if (!cancelled) {
@@ -667,16 +675,16 @@ export function AsciiStudioView() {
         </div>
 
         {/* Right Live Output Canvas (8 cols) */}
-        <div className="lg:col-span-8">
+        <div className="lg:col-span-8 min-w-0">
           <Card className="overflow-hidden">
             {/* Output Toolbar */}
-            <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-3 bg-surface">
-              <div className="flex items-center gap-2.5">
+            <div className="px-3 sm:px-4 py-3 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-surface">
+              <div className="flex items-center justify-between sm:justify-start gap-2.5">
                 <span className="text-xs font-semibold text-ink">ASCII Preview</span>
                 {(isRemovingBg || isGenerating) && (
                   <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400">
                     <RefreshCw className="h-3 w-3 animate-spin" />
-                    {isRemovingBg ? "Removing background → White BG..." : "Rendering ASCII..."}
+                    {isRemovingBg ? "Removing BG..." : "Rendering..."}
                   </span>
                 )}
                 {result && !isGenerating && !isRemovingBg && (
@@ -686,32 +694,42 @@ export function AsciiStudioView() {
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-1 bg-canvas border border-line rounded-lg px-1.5 py-0.5">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <div className="inline-flex items-center gap-0.5 bg-canvas border border-line rounded-lg px-1 py-0.5">
                   <button
                     type="button"
-                    onClick={() => setFontSize((s) => Math.max(3, s - 1))}
+                    onClick={() => setFontSize((s) => Math.max(2.5, Math.round((s - 0.5) * 2) / 2))}
                     className="p-1 text-ink-muted hover:text-ink"
                     title="Zoom out"
                   >
                     <ZoomOut className="h-3.5 w-3.5" />
                   </button>
-                  <span className="text-[11px] font-mono text-ink-secondary px-1">
+                  <span className="text-[11px] font-mono text-ink-secondary px-1 min-w-[34px] text-center">
                     {fontSize}px
                   </span>
                   <button
                     type="button"
-                    onClick={() => setFontSize((s) => Math.min(14, s + 1))}
+                    onClick={() => setFontSize((s) => Math.min(14, Math.round((s + 0.5) * 2) / 2))}
                     className="p-1 text-ink-muted hover:text-ink"
                     title="Zoom in"
                   >
                     <ZoomIn className="h-3.5 w-3.5" />
                   </button>
+                  {result && (
+                    <button
+                      type="button"
+                      onClick={() => setFontSize(computeFitFontSize(result.cols))}
+                      className="px-1.5 py-0.5 ml-0.5 rounded bg-surface hover:bg-elevated text-[10px] font-medium text-ink-secondary hover:text-ink border-l border-line"
+                      title="Fit to screen width"
+                    >
+                      Fit
+                    </button>
+                  )}
                 </div>
 
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="xs"
                   disabled={!result}
                   onClick={handleCopyText}
                   leftIcon={
@@ -721,27 +739,30 @@ export function AsciiStudioView() {
                       <Copy className="h-3.5 w-3.5" />
                     )
                   }
+                  className="sm:h-8 sm:px-3"
                 >
                   {copied ? "Copied" : "Copy"}
                 </Button>
 
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="xs"
                   disabled={!result}
                   onClick={handleDownloadTxt}
                   leftIcon={<FileText className="h-3.5 w-3.5" />}
+                  className="sm:h-8 sm:px-3"
                 >
                   .TXT
                 </Button>
 
                 <Button
                   variant="primary"
-                  size="sm"
+                  size="xs"
                   disabled={!activeImageData || exportingPreset !== null}
                   loading={exportingPreset === "original"}
                   onClick={() => handleDownloadPng("original")}
                   leftIcon={<Download className="h-3.5 w-3.5" />}
+                  className="sm:h-8 sm:px-3"
                 >
                   HD PNG
                 </Button>
@@ -749,27 +770,30 @@ export function AsciiStudioView() {
             </div>
 
             {/* 2K Framed Wallpaper Export Strip */}
-            <div className="px-4 py-2.5 border-b border-line bg-canvas/70 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-3 sm:px-4 py-2.5 border-b border-line bg-canvas/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-semibold text-ink-secondary">
                   2K Framed Wallpapers
                 </span>
-                <span className="hidden sm:inline text-[11px] text-ink-muted">
+                <span className="hidden md:inline text-[11px] text-ink-muted">
                   (Auto-centered subject • Seamless background)
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2">
                 <Button
                   variant="outline"
                   size="xs"
                   disabled={!activeImageData || exportingPreset !== null}
                   loading={exportingPreset === "desktop"}
                   onClick={() => handleDownloadPng("desktop")}
-                  leftIcon={<Monitor className="h-3.5 w-3.5 text-emerald-400" />}
+                  leftIcon={<Monitor className="h-3.5 w-3.5 text-emerald-400 shrink-0" />}
+                  className="px-2 sm:px-2.5"
                 >
-                  Desktop 2K
-                  <span className="text-[10px] font-mono text-ink-muted ml-0.5">2560×1440</span>
+                  <span className="truncate">Desktop</span>
+                  <span className="hidden sm:inline text-[10px] font-mono text-ink-muted ml-0.5">
+                    2560×1440
+                  </span>
                 </Button>
 
                 <Button
@@ -778,10 +802,13 @@ export function AsciiStudioView() {
                   disabled={!activeImageData || exportingPreset !== null}
                   loading={exportingPreset === "tablet"}
                   onClick={() => handleDownloadPng("tablet")}
-                  leftIcon={<Tablet className="h-3.5 w-3.5 text-emerald-400" />}
+                  leftIcon={<Tablet className="h-3.5 w-3.5 text-emerald-400 shrink-0" />}
+                  className="px-2 sm:px-2.5"
                 >
-                  Tablet 2K
-                  <span className="text-[10px] font-mono text-ink-muted ml-0.5">2048×2732</span>
+                  <span className="truncate">Tablet</span>
+                  <span className="hidden sm:inline text-[10px] font-mono text-ink-muted ml-0.5">
+                    2048×2732
+                  </span>
                 </Button>
 
                 <Button
@@ -790,76 +817,84 @@ export function AsciiStudioView() {
                   disabled={!activeImageData || exportingPreset !== null}
                   loading={exportingPreset === "mobile"}
                   onClick={() => handleDownloadPng("mobile")}
-                  leftIcon={<Smartphone className="h-3.5 w-3.5 text-emerald-400" />}
+                  leftIcon={<Smartphone className="h-3.5 w-3.5 text-emerald-400 shrink-0" />}
+                  className="px-2 sm:px-2.5"
                 >
-                  Mobile 2K
-                  <span className="text-[10px] font-mono text-ink-muted ml-0.5">1440×3120</span>
+                  <span className="truncate">Mobile</span>
+                  <span className="hidden sm:inline text-[10px] font-mono text-ink-muted ml-0.5">
+                    1440×3120
+                  </span>
                 </Button>
               </div>
             </div>
 
-            {/* Viewport */}
+            {/* Viewport — scrollable safely on mobile without left-edge flex clipping */}
             <div
+              ref={previewBoxRef}
               className={cn(
-                "min-h-[520px] max-h-[75vh] overflow-auto p-5 flex items-center justify-center transition-colors",
+                "min-h-[300px] sm:min-h-[520px] max-h-[68vh] sm:max-h-[75vh] overflow-auto p-3 sm:p-5 transition-colors",
                 invert ? "bg-[#F8F9FB] text-[#18181B]" : "bg-[#0D0E11] text-[#E6EAF0]"
               )}
             >
               {!sourceImg ? (
-                <div className="text-center max-w-sm space-y-3 py-16">
-                  <div className="h-14 w-14 rounded-2xl bg-surface border border-line text-emerald-400 flex items-center justify-center mx-auto">
-                    <Sparkles className="h-6 w-6" />
+                <div className="min-h-[260px] sm:min-h-[460px] flex items-center justify-center">
+                  <div className="text-center max-w-sm space-y-3 py-8">
+                    <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-surface border border-line text-emerald-400 flex items-center justify-center mx-auto">
+                      <Sparkles className="h-5 w-5 sm:h-6 sm:w-6" />
+                    </div>
+                    <h3 className={cn("text-sm font-semibold", invert ? "text-zinc-900" : "text-ink")}>
+                      Upload a photo to create clean ASCII art
+                    </h3>
+                    <p className={cn("text-xs leading-relaxed", invert ? "text-zinc-500" : "text-ink-muted")}>
+                      Your photo converts into crisp ASCII art instantly in RAM — nothing is saved to any database, and you can apply the AI White/Dark BG filter whenever you like.
+                    </p>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => fileInputRef.current?.click()}
+                      leftIcon={<ImageIcon className="h-4 w-4" />}
+                    >
+                      Choose Photo
+                    </Button>
                   </div>
-                  <h3 className={cn("text-sm font-semibold", invert ? "text-zinc-900" : "text-ink")}>
-                    Upload a photo to create clean ASCII art
-                  </h3>
-                  <p className={cn("text-xs leading-relaxed", invert ? "text-zinc-500" : "text-ink-muted")}>
-                    Your photo converts into crisp ASCII art instantly in RAM — nothing is saved to any database, and you can apply the AI White/Dark BG filter whenever you like.
-                  </p>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => fileInputRef.current?.click()}
-                    leftIcon={<ImageIcon className="h-4 w-4" />}
-                  >
-                    Choose Photo
-                  </Button>
                 </div>
               ) : isRemovingBg ? (
-                <div className="flex flex-col items-center gap-2.5 text-xs py-16">
+                <div className="min-h-[260px] sm:min-h-[460px] flex flex-col items-center justify-center gap-2.5 text-xs text-center">
                   <Loader2 className="h-6 w-6 animate-spin text-emerald-500" />
                   <span className={invert ? "text-zinc-700 font-medium" : "text-ink font-medium"}>
-                    Step 1/2: Removing background & applying pure White BG...
+                    Removing background with BiRefNet AI...
                   </span>
                 </div>
               ) : result ? (
-                <pre
-                  className="font-mono whitespace-pre select-all tracking-normal"
-                  style={{
-                    fontSize: `${fontSize}px`,
-                    lineHeight: `${Math.max(4, Math.round(fontSize * 1.08))}px`,
-                  }}
-                >
-                  {colorMode && result.colored_rows
-                    ? result.colored_rows.map((row, rIdx) => (
-                        <div key={rIdx}>
-                          {row.map(([text, hex], sIdx) => (
-                            <span
-                              key={sIdx}
-                              style={hex === "transparent" ? undefined : { color: hex }}
-                            >
-                              {text}
-                            </span>
-                          ))}
-                        </div>
-                      ))
-                    : result.ascii_text}
-                </pre>
+                <div className="min-w-fit mx-auto flex justify-center">
+                  <pre
+                    className="font-mono whitespace-pre select-all tracking-normal"
+                    style={{
+                      fontSize: `${fontSize}px`,
+                      lineHeight: `${Math.max(3, Number((fontSize * 1.08).toFixed(2)))}px`,
+                    }}
+                  >
+                    {colorMode && result.colored_rows
+                      ? result.colored_rows.map((row, rIdx) => (
+                          <div key={rIdx}>
+                            {row.map(([text, hex], sIdx) => (
+                              <span
+                                key={sIdx}
+                                style={hex === "transparent" ? undefined : { color: hex }}
+                              >
+                                {text}
+                              </span>
+                            ))}
+                          </div>
+                        ))
+                      : result.ascii_text}
+                  </pre>
+                </div>
               ) : (
-                <div className="flex flex-col items-center gap-2 text-xs py-16">
+                <div className="min-h-[260px] sm:min-h-[460px] flex flex-col items-center justify-center gap-2 text-xs">
                   <RefreshCw className="h-5 w-5 animate-spin text-emerald-500" />
                   <span className={invert ? "text-zinc-600" : "text-ink-muted"}>
-                    Step 2/2: Converting White-BG image to ASCII...
+                    Converting image to crisp ASCII...
                   </span>
                 </div>
               )}

@@ -140,16 +140,16 @@ export function ManagerView({ onOpenBulkModal, onOpenNewFolderModal }: ManagerVi
           />
         </div>
 
-        <div className="inline-flex items-center bg-elevated p-1 rounded-xl border border-line self-start sm:self-auto">
+        <div className="grid grid-cols-3 sm:inline-flex items-center bg-elevated p-1 rounded-xl border border-line w-full sm:w-auto">
           {["all", "dynamic", "static"].map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => setQrType(t)}
               className={cn(
-                "px-3 py-1.5 rounded-lg capitalize text-xs font-medium transition-all",
+                "px-3 py-1.5 rounded-lg capitalize text-xs font-medium transition-all text-center",
                 qrType === t
-                  ? "bg-elevated text-ink shadow-sm"
+                  ? "bg-elevated text-ink shadow-sm ring-1 ring-line-strong"
                   : "text-ink-secondary hover:text-ink"
               )}
             >
