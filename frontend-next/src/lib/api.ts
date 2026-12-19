@@ -9,6 +9,8 @@ import {
   AsciiGeneratePayload,
   AsciiGenerateResponse,
   AsciiRemoveBgResponse,
+  VideoInfoResponse,
+  VideoJobProgress,
 } from "./types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
@@ -267,6 +269,119 @@ export const api = {
       throw new Error(err.detail || "ASCII PNG export failed");
     }
     return res.blob();
+  },
+
+  // Stateless Video Downloader (zero DB persistence)
+  async getVideoInfo(url: string): Promise<VideoInfoResponse> {
+    const res = await fetch(`${BASE_URL}/api/video/info`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Could not fetch video info" }));
+      throw new Error(err.detail || "Could not fetch video info");
+    }
+    return res.json();
+  },
+
+  // Stateless Video Downloader — Live progress & cancel support
+  async startVideoDownload(payload: {
+    url: string;
+    format_id?: string;
+    audio_only?: boolean;
+  }): Promise<{ job_id: string; status: string }> {
+    const res = await fetch(`${BASE_URL}/api/video/start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Could not start video download" }));
+      throw new Error(err.detail || "Could not start video download");
+    }
+    return res.json();
+  },
+
+  async getVideoProgress(jobId: string): Promise<VideoJobProgress> {
+    const res = await fetch(`${BASE_URL}/api/video/progress/${jobId}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Could not check download progress" }));
+      throw new Error(err.detail || "Could not check download progress");
+    }
+    return res.json();
+  },
+
+  async cancelVideoDownload(jobId: string): Promise<void> {
+    await fetch(`${BASE_URL}/api/video/cancel/${jobId}`, {
+      method: "POST",
+    }).catch(() => {});
+  },
+
+  getVideoFileUrl(jobId: string): string {
+    return `${BASE_URL}/api/video/file/${jobId}`;
+  },
+
+  async downloadVideo(
+    payload: {
+      url: string;
+      format_id?: string;
+      audio_only?: boolean;
+    },
+    onProgress?: (progress: {
+      phase: "preparing" | "downloading";
+      loaded: number;
+      total: number | null;
+      percent: number | null;
+    }) => void
+  ): Promise<{ blob: Blob; filename: string }> {
+    onProgress?.({ phase: "preparing", loaded: 0, total: null, percent: null });
+
+    const res = await fetch(`${BASE_URL}/api/video/download`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Video download failed" }));
+      throw new Error(err.detail || "Video download failed");
+    }
+
+    const headerName = res.headers.get("x-download-filename");
+    const disp = res.headers.get("content-disposition") || "";
+    const match = disp.match(/filename="?([^";]+)"?/i);
+    const filename =
+      headerName || (match ? match[1] : payload.audio_only ? "audio.mp3" : "video.mp4");
+
+    const totalHeader = res.headers.get("content-length");
+    const total = totalHeader ? parseInt(totalHeader, 10) : null;
+
+    if (!res.body) {
+      onProgress?.({ phase: "downloading", loaded: 0, total, percent: null });
+      const blob = await res.blob();
+      return { blob, filename };
+    }
+
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loaded = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        loaded += value.byteLength;
+        const percent = total && total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : null;
+        onProgress?.({ phase: "downloading", loaded, total, percent });
+      }
+    }
+
+    const contentType = res.headers.get("content-type") || (payload.audio_only ? "audio/mpeg" : "video/mp4");
+    const blob = new Blob(chunks as BlobPart[], { type: contentType });
+    return { blob, filename };
   },
 };
 

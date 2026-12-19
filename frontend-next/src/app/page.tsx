@@ -24,6 +24,7 @@ import { SecuritySection } from "@/components/studio/SecuritySection";
 import { LivePreviewCard } from "@/components/preview/LivePreviewCard";
 import { ManagerView } from "@/components/manager/ManagerView";
 import { AsciiStudioView } from "@/components/ascii/AsciiStudioView";
+import { VideoDownloaderView } from "@/components/video/VideoDownloaderView";
 import { BulkGeneratorModal } from "@/components/modals/BulkGeneratorModal";
 import { NewFolderModal } from "@/components/modals/NewFolderModal";
 import { SaveBrandKitModal } from "@/components/modals/SaveBrandKitModal";
@@ -254,6 +255,8 @@ export default function Home() {
           </div>
         ) : activeTab === "ascii" ? (
           <AsciiStudioView />
+        ) : activeTab === "video" ? (
+          <VideoDownloaderView />
         ) : (
           <ManagerView
             onOpenBulkModal={() => setIsBulkOpen(true)}

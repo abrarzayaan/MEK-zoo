@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { QrCode, LayoutGrid, PlusCircle, FileSpreadsheet, TerminalSquare } from "lucide-react";
+import { QrCode, LayoutGrid, PlusCircle, FileSpreadsheet, TerminalSquare, Download } from "lucide-react";
 import { useStudioStore } from "@/lib/store";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,7 @@ export function Header({ onOpenBulkModal, qrCount }: HeaderProps) {
   const { activeTab, setActiveTab } = useStudioStore();
 
   const navItems: {
-    id: "studio" | "manager" | "ascii";
+    id: "studio" | "manager" | "ascii" | "video";
     label: string;
     mobileLabel: string;
     icon: React.ElementType;
@@ -31,6 +31,7 @@ export function Header({ onOpenBulkModal, qrCount }: HeaderProps) {
       count: qrCount,
     },
     { id: "ascii", label: "ASCII Art", mobileLabel: "ASCII", icon: TerminalSquare },
+    { id: "video", label: "Video DL", mobileLabel: "Video", icon: Download },
   ];
 
   return (
@@ -124,7 +125,7 @@ export function Header({ onOpenBulkModal, qrCount }: HeaderProps) {
 
         {/* Mobile Full-Width Segmented Tab Bar (< md) */}
         <nav className="md:hidden pb-2.5">
-          <div className="grid grid-cols-3 gap-1 bg-canvas p-1 rounded-xl border border-line">
+          <div className="grid grid-cols-4 gap-1 bg-canvas p-1 rounded-xl border border-line">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;

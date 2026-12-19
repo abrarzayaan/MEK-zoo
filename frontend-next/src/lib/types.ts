@@ -201,3 +201,38 @@ export interface AsciiGenerateResponse {
   processing_ms: number;
 }
 
+export interface VideoFormatOption {
+  format_id: string;
+  label: string;
+  quality: string;
+  ext: string;
+  has_audio: boolean;
+  filesize_bytes?: number | null;
+  audio_only: boolean;
+}
+
+export interface VideoInfoResponse {
+  url: string;
+  title: string;
+  thumbnail?: string | null;
+  duration?: number | null;
+  duration_text: string;
+  uploader: string;
+  platform: string;
+  view_count?: number | null;
+  ffmpeg_available: boolean;
+  formats: VideoFormatOption[];
+}
+
+export interface VideoJobProgress {
+  job_id: string;
+  status: "starting" | "downloading" | "processing" | "ready" | "cancelled" | "error";
+  percent: number | null;
+  downloaded_bytes: number;
+  total_bytes: number | null;
+  speed_text: string;
+  eta_text: string;
+  filename?: string | null;
+  error?: string | null;
+}
+

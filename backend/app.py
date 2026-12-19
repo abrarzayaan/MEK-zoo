@@ -53,10 +53,22 @@ from backend.models import (
     RoutingRuleUpdate,
     BulkQRCreateRequest,
     AsciiGenerateRequest,
-    AsciiRemoveBgRequest
+    AsciiRemoveBgRequest,
+    VideoInfoRequest,
+    VideoDownloadRequest
 )
 from backend.qr_service import generate_qr_image, generate_qr_svg, generate_qr_pdf
 from backend.ascii_service import generate_ascii_art, render_ascii_to_png, remove_image_background
+from backend.video_service import (
+    extract_video_info,
+    download_video_to_temp,
+    cleanup_temp_dir,
+    start_download_job,
+    get_job_status,
+    cancel_download_job,
+    pop_job_file,
+    finalize_job,
+)
 
 app = FastAPI(
     title="SmartQR Management API",
@@ -596,6 +608,97 @@ def export_ascii_png(payload: AsciiGenerateRequest):
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"ASCII PNG export failed: {str(e)}")
+
+# --- STATELESS VIDEO DOWNLOADER ENDPOINTS (ZERO DB STORAGE) ---
+
+@app.post("/api/video/info")
+def get_video_metadata(payload: VideoInfoRequest):
+    """
+    Fetch public video metadata and selectable download formats using yt-dlp.
+    Does not download or store any file or database record.
+    """
+    try:
+        return extract_video_info(payload.url)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Could not fetch video details: {str(e)}")
+
+
+@app.post("/api/video/start")
+def start_video_job(payload: VideoDownloadRequest):
+    """Start a background video download job and return job_id for live progress polling."""
+    try:
+        return start_download_job(
+            url=payload.url,
+            format_id=payload.format_id,
+            audio_only=payload.audio_only,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Could not start download: {str(e)}")
+
+
+@app.get("/api/video/progress/{job_id}")
+def get_video_job_progress(job_id: str):
+    """Return live yt-dlp download progress (percent, speed, ETA, bytes) for a job."""
+    status = get_job_status(job_id)
+    if not status:
+        raise HTTPException(status_code=404, detail="Download job not found")
+    return status
+
+
+@app.post("/api/video/cancel/{job_id}")
+def cancel_video_job(job_id: str):
+    """Immediately cancel an active video download job and delete temp files."""
+    ok = cancel_download_job(job_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Download job not found")
+    return {"success": True, "job_id": job_id, "status": "cancelled"}
+
+
+@app.get("/api/video/file/{job_id}")
+def get_video_job_file(job_id: str, background_tasks: BackgroundTasks):
+    """Stream the completed temporary video file and delete it right after sending."""
+    item = pop_job_file(job_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="File not ready or already cleaned up")
+    file_path, filename, media_type, temp_dir = item
+    background_tasks.add_task(finalize_job, job_id, temp_dir)
+    ascii_safe_name = filename.encode("ascii", "ignore").decode("ascii").strip() or "video.mp4"
+    return FileResponse(
+        path=file_path,
+        media_type=media_type,
+        filename=ascii_safe_name,
+        headers={
+            "Content-Disposition": f'attachment; filename="{ascii_safe_name}"',
+            "X-Download-Filename": ascii_safe_name,
+        },
+    )
+
+
+@app.post("/api/video/download")
+def stream_video_download(payload: VideoDownloadRequest, background_tasks: BackgroundTasks):
+    """
+    Download a public video/audio to a temporary file, stream it directly to the user,
+    and delete the temp directory immediately after the response finishes.
+    """
+    try:
+        file_path, filename, media_type, temp_dir = download_video_to_temp(
+            url=payload.url,
+            format_id=payload.format_id,
+            audio_only=payload.audio_only,
+        )
+        background_tasks.add_task(cleanup_temp_dir, temp_dir)
+        ascii_safe_name = filename.encode("ascii", "ignore").decode("ascii").strip() or ("audio.mp3" if payload.audio_only else "video.mp4")
+        return FileResponse(
+            path=file_path,
+            media_type=media_type,
+            filename=ascii_safe_name,
+            headers={
+                "Content-Disposition": f'attachment; filename="{ascii_safe_name}"',
+                "X-Download-Filename": ascii_safe_name,
+            },
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Video download failed: {str(e)}")
 
 # --- ROUTING RULES API ENDPOINTS ---
 
