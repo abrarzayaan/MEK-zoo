@@ -231,8 +231,15 @@ def overlay_logo(base_img: Image.Image, logo_type: str, logo_data: Optional[str]
         try:
             if ',' in logo_data:
                 logo_data = logo_data.split(',', 1)[1]
-            img_bytes = base64.b64decode(logo_data)
-            custom_img = Image.open(io.BytesIO(img_bytes)).convert("RGBA")
+            if len(logo_data) > 2 * 1024 * 1024:
+                raise ValueError("Logo image exceeds size limit.")
+            img_bytes = base64.b64decode(logo_data, validate=False)
+            if len(img_bytes) > 1.5 * 1024 * 1024:
+                raise ValueError("Decoded logo image exceeds size limit.")
+            with Image.open(io.BytesIO(img_bytes)) as opened:
+                if opened.width * opened.height > 16_000_000:
+                    raise ValueError("Logo image dimensions are too large.")
+                custom_img = opened.convert("RGBA")
             custom_img.thumbnail((logo_size, logo_size), Image.Resampling.LANCZOS)
             
             # Rounded badge background with protective buffer padding
@@ -516,15 +523,20 @@ def generate_qr_svg(
     img.save(buf)
     svg_str = buf.getvalue().decode('utf-8')
     
+    # Strictly sanitize colors before interpolating into SVG markup (prevents SVG XSS)
+    hex_re = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+    safe_fg = fg_color.strip() if (fg_color and hex_re.match(fg_color.strip())) else "#0f172a"
+    safe_bg = bg_color.strip() if (bg_color and hex_re.match(bg_color.strip())) else ""
+
     # Custom foreground color replacement in SVG
-    if fg_color and fg_color != '#000000':
-        svg_str = re.sub(r'fill="black"', f'fill="{fg_color}"', svg_str)
-        svg_str = re.sub(r'fill="#000000"', f'fill="{fg_color}"', svg_str)
-        svg_str = re.sub(r'path style="fill:#000000', f'path style="fill:{fg_color}', svg_str)
-        
+    if safe_fg != '#000000':
+        svg_str = re.sub(r'fill="black"', f'fill="{safe_fg}"', svg_str)
+        svg_str = re.sub(r'fill="#000000"', f'fill="{safe_fg}"', svg_str)
+        svg_str = re.sub(r'path style="fill:#000000', f'path style="fill:{safe_fg}', svg_str)
+
     # Inject background if not transparent
-    if not is_transparent(bg_color) and bg_color:
-        bg_rect = f'<rect width="100%" height="100%" fill="{bg_color}"/>'
+    if not is_transparent(bg_color) and safe_bg:
+        bg_rect = f'<rect width="100%" height="100%" fill="{safe_bg}"/>'
         # Insert after <svg ...>
         svg_str = re.sub(r'(<svg[^>]*>)', r'\1' + bg_rect, svg_str, count=1)
         

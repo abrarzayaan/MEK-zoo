@@ -1,12 +1,15 @@
+import ipaddress
 import mimetypes
 import os
 import re
 import shutil
+import socket
 import tempfile
 import threading
 import time
 import uuid
 from typing import Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 
 import yt_dlp
 from backend.brand import FILE_PREFIX
@@ -20,6 +23,9 @@ class DownloadCancelledError(Exception):
 _JOBS: Dict[str, dict] = {}
 _JOBS_LOCK = threading.Lock()
 _JOB_TTL_SECONDS = 1800  # auto-prune stale jobs after 30 minutes
+_MAX_CONCURRENT_JOBS = int(os.getenv("MAX_VIDEO_JOBS", "5"))
+_MAX_DOWNLOAD_BYTES = int(os.getenv("MAX_VIDEO_DOWNLOAD_MB", "500")) * 1024 * 1024
+_FORMAT_ID_RE = re.compile(r"^[a-zA-Z0-9_+/\[\]<=.,-]{1,64}$")
 
 
 def _has_ffmpeg() -> bool:
@@ -65,13 +71,63 @@ def _format_eta(eta_seconds: Optional[float]) -> str:
     return f"{m:02d}:{s:02d}"
 
 
+def _is_blocked_ip(ip_obj: ipaddress._BaseAddress) -> bool:
+    return (
+        ip_obj.is_private
+        or ip_obj.is_loopback
+        or ip_obj.is_link_local
+        or ip_obj.is_multicast
+        or ip_obj.is_reserved
+        or ip_obj.is_unspecified
+    )
+
+
 def _validate_url(url: str) -> str:
     clean = (url or "").strip()
     if not clean:
         raise ValueError("Please enter a valid video URL.")
-    if not clean.startswith(("http://", "https://")):
+    parsed = urlparse(clean)
+    if parsed.scheme not in ("http", "https"):
         raise ValueError("URL must start with http:// or https://")
+    if parsed.username or parsed.password:
+        raise ValueError("URLs containing embedded credentials are not allowed.")
+    hostname = (parsed.hostname or "").strip().lower()
+    if not hostname:
+        raise ValueError("Please enter a valid video URL.")
+    if hostname in ("localhost", "localhost.localdomain") or hostname.endswith(".local"):
+        raise ValueError("Local or internal URLs are not allowed.")
+
+    # Resolve hostname and reject private/loopback/link-local/metadata IPs (SSRF protection)
+    try:
+        ip_literal = ipaddress.ip_address(hostname)
+        if _is_blocked_ip(ip_literal):
+            raise ValueError("Private or internal network URLs are not allowed.")
+    except ValueError as exc:
+        if "not allowed" in str(exc):
+            raise
+        try:
+            addr_info = socket.getaddrinfo(hostname, parsed.port or (443 if parsed.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
+        except socket.gaierror:
+            raise ValueError("Could not resolve video host domain.")
+        for entry in addr_info:
+            ip_str = entry[4][0]
+            try:
+                ip_obj = ipaddress.ip_address(ip_str)
+                if _is_blocked_ip(ip_obj):
+                    raise ValueError("Private or internal network URLs are not allowed.")
+            except ValueError as ip_exc:
+                if "not allowed" in str(ip_exc):
+                    raise
     return clean
+
+
+def _validate_format_id(format_id: Optional[str]) -> Optional[str]:
+    if not format_id:
+        return None
+    cleaned = format_id.strip()
+    if not _FORMAT_ID_RE.match(cleaned):
+        raise ValueError("Invalid video format selector.")
+    return cleaned
 
 
 def _prune_stale_jobs() -> None:
@@ -234,6 +290,7 @@ def _build_ydl_download_opts(
     progress_hooks: Optional[list] = None,
 ) -> dict:
     outtmpl = os.path.join(temp_dir, "%(title).90s.%(ext)s")
+    safe_format_id = _validate_format_id(format_id)
     ydl_opts: dict = {
         "outtmpl": outtmpl,
         "quiet": True,
@@ -243,11 +300,12 @@ def _build_ydl_download_opts(
         "socket_timeout": 30,
         "retries": 3,
         "fragment_retries": 3,
+        "max_filesize": _MAX_DOWNLOAD_BYTES,
     }
     if progress_hooks:
         ydl_opts["progress_hooks"] = progress_hooks
 
-    if audio_only or format_id == "bestaudio":
+    if audio_only or safe_format_id == "bestaudio":
         if ffmpeg_available:
             ydl_opts["format"] = "bestaudio/best"
             ydl_opts["postprocessors"] = [
@@ -259,15 +317,15 @@ def _build_ydl_download_opts(
             ]
         else:
             ydl_opts["format"] = "bestaudio[ext=m4a]/bestaudio/best"
-    elif not format_id or format_id == "best_auto":
+    elif not safe_format_id or safe_format_id == "best_auto":
         if ffmpeg_available:
             ydl_opts["format"] = "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best[ext=mp4]/best"
             ydl_opts["merge_output_format"] = "mp4"
         else:
             ydl_opts["format"] = "best[ext=mp4]/best"
     else:
-        ydl_opts["format"] = format_id
-        if ffmpeg_available and "+" in format_id:
+        ydl_opts["format"] = safe_format_id
+        if ffmpeg_available and "+" in safe_format_id:
             ydl_opts["merge_output_format"] = "mp4"
     return ydl_opts
 
@@ -398,6 +456,13 @@ def start_download_job(
     """Start an async background download job with live progress reporting & cancel support."""
     _prune_stale_jobs()
     clean_url = _validate_url(url)
+    safe_format_id = _validate_format_id(format_id)
+    with _JOBS_LOCK:
+        active_count = sum(
+            1 for j in _JOBS.values() if j.get("status") in ("starting", "downloading", "processing")
+        )
+        if active_count >= _MAX_CONCURRENT_JOBS:
+            raise RuntimeError("Too many active downloads right now. Please wait a moment and try again.")
     job_id = uuid.uuid4().hex
 
     with _JOBS_LOCK:
@@ -420,7 +485,7 @@ def start_download_job(
 
     thread = threading.Thread(
         target=_run_download_job,
-        args=(job_id, clean_url, format_id, audio_only),
+        args=(job_id, clean_url, safe_format_id, audio_only),
         daemon=True,
     )
     thread.start()

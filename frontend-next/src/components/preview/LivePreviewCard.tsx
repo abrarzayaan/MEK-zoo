@@ -107,9 +107,9 @@ export function LivePreviewCard() {
             <span className="text-ink-secondary font-mono text-[11px] truncate flex-1">
               {store.target_url}
             </span>
-            {store.target_url.startsWith("http") && (
+            {/^https?:\/\//i.test(store.target_url.trim()) && (
               <a
-                href={store.target_url}
+                href={store.target_url.trim()}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-ink-muted hover:text-ink transition-colors shrink-0"

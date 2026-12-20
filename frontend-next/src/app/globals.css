@@ -6,6 +6,7 @@
   html,
   body {
     overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -16,6 +17,23 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+}
+
+/* Safe-area utilities for notched phones and home-indicator bars */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pb-mobile-nav {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
 }
 
 /* Subtle charcoal dot pattern for QR preview canvas */
@@ -23,6 +41,16 @@
   background-color: #14161a;
   background-image: radial-gradient(#2c313c 1px, transparent 1px);
   background-size: 16px 16px;
+}
+
+/* Hide horizontal scrollbar on compact touch strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Clean dark scrollbars */

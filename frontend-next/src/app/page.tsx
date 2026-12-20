@@ -10,8 +10,10 @@ import {
   Paintbrush,
   Image as ImageIcon,
   Frame,
+  Eye,
 } from "lucide-react";
 import { Header } from "@/components/studio/Header";
+import { MobileBottomNav } from "@/components/studio/MobileBottomNav";
 import { BrandKitBar } from "@/components/studio/BrandKitBar";
 import { ContentSection } from "@/components/studio/ContentSection";
 import { PatternSelector } from "@/components/studio/PatternSelector";
@@ -30,11 +32,18 @@ import { useStudioStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 type StudioStep = "content" | "design";
+type MobilePane = "content" | "design" | "preview";
 type DesignSubTab = "pattern" | "colors" | "logo" | "frame";
 
 const STUDIO_STEPS: { id: StudioStep; num: string; label: string; icon: React.ElementType }[] = [
   { id: "content", num: "1", label: "Content", icon: FileText },
   { id: "design", num: "2", label: "Design & Export", icon: Palette },
+];
+
+const MOBILE_PANES: { id: MobilePane; label: string; icon: React.ElementType }[] = [
+  { id: "content", label: "Content", icon: FileText },
+  { id: "design", label: "Design", icon: Palette },
+  { id: "preview", label: "Preview", icon: Eye },
 ];
 
 const DESIGN_TABS: { id: DesignSubTab; label: string; icon: React.ElementType }[] = [
@@ -48,30 +57,72 @@ export default function Home() {
   const { activeTab } = useStudioStore();
 
   const [step, setStep] = useState<StudioStep>("content");
+  const [mobilePane, setMobilePane] = useState<MobilePane>("content");
   const [designTab, setDesignTab] = useState<DesignSubTab>("pattern");
   const [isBulkOpen, setIsBulkOpen] = useState(false);
   const [isSaveKitOpen, setIsSaveKitOpen] = useState(false);
 
+  const handleSelectStep = (next: StudioStep) => {
+    setStep(next);
+    setMobilePane(next);
+  };
+
+  const handleSelectMobilePane = (pane: MobilePane) => {
+    setMobilePane(pane);
+    if (pane === "content" || pane === "design") {
+      setStep(pane);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col">
+    <div className="min-h-dvh bg-canvas text-ink flex flex-col">
       <Header onOpenBulkModal={() => setIsBulkOpen(true)} />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 md:px-8 pt-4 sm:pt-6 md:pt-8 pb-mobile-nav md:pb-8">
         {activeTab === "studio" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
+            {/* Mobile & Tablet 3-Pane Segmented Switcher (replaces long scrolling) */}
+            <div className="lg:hidden bg-surface border border-line rounded-2xl p-1 shadow-card grid grid-cols-3 gap-1 sticky top-[3.75rem] sm:top-[4.25rem] z-30 backdrop-blur-md">
+              {MOBILE_PANES.map((p) => {
+                const Icon = p.icon;
+                const isActive = mobilePane === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => handleSelectMobilePane(p.id)}
+                    className={cn(
+                      "flex items-center justify-center gap-1.5 min-h-[40px] py-2 px-2 rounded-xl text-xs font-medium transition-all active:scale-95",
+                      isActive
+                        ? "bg-emerald-500 text-zinc-950 font-semibold shadow-sm"
+                        : "text-ink-secondary hover:text-ink hover:bg-canvas"
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{p.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             {/* Left Column: Clean 2-Step Guided Builder */}
-            <div className="lg:col-span-7 space-y-4 sm:space-y-5">
-              {/* Stepper Bar */}
-              <div className="bg-surface border border-line rounded-2xl p-1 sm:p-1.5 shadow-card grid grid-cols-2 gap-1 sm:gap-1.5">
+            <div
+              className={cn(
+                "lg:col-span-7 space-y-4 sm:space-y-5",
+                mobilePane === "preview" ? "hidden lg:block" : "block"
+              )}
+            >
+              {/* Desktop Stepper Bar */}
+              <div className="hidden lg:grid bg-surface border border-line rounded-2xl p-1.5 shadow-card grid-cols-2 gap-1.5">
                 {STUDIO_STEPS.map((s) => {
                   const isActive = step === s.id;
                   return (
                     <button
                       key={s.id}
                       type="button"
-                      onClick={() => setStep(s.id)}
+                      onClick={() => handleSelectStep(s.id)}
                       className={cn(
-                        "flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-medium transition-all",
+                        "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-medium transition-all",
                         isActive
                           ? "bg-emerald-500 text-zinc-950 font-semibold shadow-sm"
                           : "text-ink-secondary hover:text-ink hover:bg-canvas"
@@ -79,7 +130,7 @@ export default function Home() {
                     >
                       <span
                         className={cn(
-                          "h-4 w-4 sm:h-5 sm:w-5 rounded-full text-[10px] sm:text-[11px] font-semibold flex items-center justify-center shrink-0",
+                          "h-5 w-5 rounded-full text-[11px] font-semibold flex items-center justify-center shrink-0",
                           isActive
                             ? "bg-zinc-950/20 text-zinc-950"
                             : "bg-elevated text-ink-secondary"
@@ -109,11 +160,20 @@ export default function Home() {
 
                       <ContentSection />
 
-                      <div className="pt-4 border-t border-line flex justify-end">
+                      <div className="pt-4 border-t border-line flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
+                        <Button
+                          variant="outline"
+                          onClick={() => handleSelectMobilePane("preview")}
+                          leftIcon={<Eye className="h-4 w-4" />}
+                          className="lg:hidden w-full sm:w-auto"
+                        >
+                          Quick Preview
+                        </Button>
                         <Button
                           variant="primary"
-                          onClick={() => setStep("design")}
+                          onClick={() => handleSelectStep("design")}
                           rightIcon={<ArrowRight className="h-4 w-4" />}
+                          className="w-full sm:w-auto sm:ml-auto"
                         >
                           Next: Customize Design
                         </Button>
@@ -147,7 +207,7 @@ export default function Home() {
                               onClick={() => setDesignTab(t.id)}
                               leftIcon={<Icon className="h-3.5 w-3.5 shrink-0" />}
                               className={cn(
-                                "px-2 sm:px-3 text-[11px] sm:text-xs",
+                                "px-2 sm:px-3 min-h-[38px] text-[11px] sm:text-xs",
                                 isActive && "text-ink font-semibold"
                               )}
                             >
@@ -176,16 +236,23 @@ export default function Home() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => setStep("content")}
+                          onClick={() => handleSelectStep("content")}
                           leftIcon={<ArrowLeft className="h-4 w-4" />}
-                          className="self-start"
+                          className="w-full sm:w-auto"
                         >
                           Back to Content
                         </Button>
-                        <span className="text-xs text-ink-muted">
-                          Ready? Click <strong className="text-ink">Download QR PNG</strong>{" "}
-                          <span className="hidden lg:inline">on the right.</span>
-                          <span className="lg:hidden">below.</span>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => handleSelectMobilePane("preview")}
+                          rightIcon={<Eye className="h-4 w-4" />}
+                          className="lg:hidden w-full sm:w-auto"
+                        >
+                          View Preview & Export
+                        </Button>
+                        <span className="hidden lg:inline text-xs text-ink-muted">
+                          Ready? Click <strong className="text-ink">Download QR PNG</strong> on the right.
                         </span>
                       </div>
                     </div>
@@ -195,8 +262,23 @@ export default function Home() {
             </div>
 
             {/* Right Column: Live Preview & Instant Export */}
-            <div className="lg:col-span-5">
+            <div
+              className={cn(
+                "lg:col-span-5",
+                mobilePane === "preview" ? "block" : "hidden lg:block"
+              )}
+            >
               <LivePreviewCard />
+              <div className="lg:hidden mt-4 flex justify-center">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleSelectMobilePane(step)}
+                  leftIcon={<ArrowLeft className="h-4 w-4" />}
+                >
+                  Back to {step === "content" ? "Content" : "Design"}
+                </Button>
+              </div>
             </div>
           </div>
         ) : activeTab === "ascii" ? (
@@ -206,6 +288,7 @@ export default function Home() {
         )}
       </main>
 
+      <MobileBottomNav />
       <BulkGeneratorModal isOpen={isBulkOpen} onClose={() => setIsBulkOpen(false)} />
       <SaveBrandKitModal isOpen={isSaveKitOpen} onClose={() => setIsSaveKitOpen(false)} />
     </div>

@@ -87,7 +87,7 @@ def build_merged_charset(custom_name: Optional[str] = None) -> Tuple[List[str], 
 
 
 def _decode_raw_image(image_data: str) -> Image.Image:
-    """Decode base64 data URI into an EXIF-corrected PIL Image purely in memory."""
+    """Decode base64 data URI into an EXIF-corrected PIL Image purely in memory with strict size guards."""
     if not image_data:
         raise ValueError("No image data provided.")
 
@@ -96,8 +96,16 @@ def _decode_raw_image(image_data: str) -> Image.Image:
     else:
         b64_part = image_data
 
-    raw_bytes = base64.b64decode(b64_part)
+    if len(b64_part) > 12 * 1024 * 1024:
+        raise ValueError("Image payload is too large (max ~9 MB).")
+
+    raw_bytes = base64.b64decode(b64_part, validate=False)
+    if len(raw_bytes) > 9 * 1024 * 1024:
+        raise ValueError("Decoded image exceeds 9 MB limit.")
+
     img = Image.open(io.BytesIO(raw_bytes))
+    if img.width * img.height > 25_000_000:
+        raise ValueError("Image resolution exceeds safe processing limit (25 MP).")
     return ImageOps.exif_transpose(img)
 
 

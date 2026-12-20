@@ -17,17 +17,16 @@ export function Header({ onOpenBulkModal }: HeaderProps) {
   const navItems: {
     id: "studio" | "ascii" | "video";
     label: string;
-    mobileLabel: string;
     icon: React.ElementType;
   }[] = [
-    { id: "studio", label: "QR Studio", mobileLabel: "QR", icon: QrCode },
-    { id: "ascii", label: "ASCII Art", mobileLabel: "ASCII", icon: TerminalSquare },
-    { id: "video", label: "Video DL", mobileLabel: "Video", icon: Download },
+    { id: "studio", label: "QR Studio", icon: QrCode },
+    { id: "ascii", label: "ASCII Art", icon: TerminalSquare },
+    { id: "video", label: "Video DL", icon: Download },
   ];
 
   return (
     <header className="sticky top-0 z-40 w-full bg-surface/95 backdrop-blur-md border-b border-line">
-      <div className="max-w-6xl mx-auto px-3 sm:px-6">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 md:px-8">
         <div className="h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* Brand */}
           <button
@@ -53,8 +52,11 @@ export function Header({ onOpenBulkModal }: HeaderProps) {
             </div>
           </button>
 
-          {/* Desktop Center Navigation Switcher */}
-          <nav className="hidden md:flex items-center bg-canvas p-1 rounded-xl border border-line">
+          {/* Tablet & Desktop Center Navigation Switcher */}
+          <nav
+            aria-label="Primary navigation"
+            className="hidden md:flex items-center bg-canvas p-1 rounded-xl border border-line"
+          >
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -63,6 +65,7 @@ export function Header({ onOpenBulkModal }: HeaderProps) {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
+                  aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap",
                     isActive
@@ -84,39 +87,13 @@ export function Header({ onOpenBulkModal }: HeaderProps) {
               size="xs"
               onClick={onOpenBulkModal}
               leftIcon={<FileSpreadsheet className="h-3.5 w-3.5 text-ink-muted" />}
-              className="sm:h-8 sm:px-3"
+              className="h-9 md:h-8 px-3"
             >
               <span className="hidden sm:inline">Bulk QR CSV</span>
-              <span className="sm:hidden">Bulk QR</span>
+              <span className="sm:hidden">Bulk CSV</span>
             </Button>
           </div>
         </div>
-
-        {/* Mobile Full-Width 3-Tab Segmented Bar */}
-        <nav className="md:hidden pb-2.5">
-          <div className="grid grid-cols-3 gap-1 bg-canvas p-1 rounded-xl border border-line">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={cn(
-                    "flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-medium transition-all",
-                    isActive
-                      ? "bg-elevated text-ink shadow-sm"
-                      : "text-ink-secondary hover:text-ink"
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{item.mobileLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
       </div>
     </header>
   );

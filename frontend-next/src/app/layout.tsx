@@ -7,6 +7,7 @@ import "./globals.css";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   themeColor: "#111215",
 };
 
@@ -30,6 +31,8 @@ export default function RootLayout({
             theme="dark"
             closeButton
             richColors
+            offset={16}
+            mobileOffset={84}
             toastOptions={{
               style: {
                 background: "#181A1F",
