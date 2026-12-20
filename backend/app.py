@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 
 from backend.ascii_service import (
     generate_ascii_art,
+    remove_background_transparent,
     remove_image_background,
     render_ascii_to_png,
 )
@@ -23,10 +24,12 @@ from backend.brand import (
     DEFAULT_QR_URL,
     FILE_PREFIX,
 )
+from backend.image_service import resize_custom_image
 from backend.models import (
     AsciiGenerateRequest,
     AsciiRemoveBgRequest,
     BulkQRCreateRequest,
+    ImageResizeRequest,
     QRCodeCreateRequest,
     VideoDownloadRequest,
     VideoInfoRequest,
@@ -101,7 +104,7 @@ def health_check():
         "tagline": APP_TAGLINE,
         "status": "running",
         "mode": "stateless (no database)",
-        "tools": ["qr-studio", "ascii-art", "video-downloader"],
+        "tools": ["qr-studio", "ascii-art", "bg-remover", "image-resizer", "video-downloader"],
     }
 
 
@@ -269,6 +272,51 @@ def generate_bulk_qrs(payload: BulkQRCreateRequest):
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{FILE_PREFIX}_bulk_{timestamp}.zip"'},
     )
+
+
+# --- STATELESS CUSTOM IMAGE RESIZER ENDPOINT (ZERO DB STORAGE) ---
+
+@app.post("/api/image/resize")
+def resize_image_endpoint(payload: ImageResizeRequest):
+    """Resize & convert image to exact custom AxB dimensions and optional target KB size in RAM."""
+    try:
+        return resize_custom_image(
+            image_data=payload.image_data,
+            width=payload.width,
+            height=payload.height,
+            output_format=payload.output_format,
+            fit_mode=payload.fit_mode,
+            bg_color=payload.bg_color,
+            quality=payload.quality,
+            target_kb=payload.target_kb,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Image resize failed: {str(e)}" if _DEBUG else "Image resize failed. Please try another image.",
+        )
+
+
+# --- STATELESS BACKGROUND REMOVER ENDPOINT (ZERO DB STORAGE) ---
+
+@app.post("/api/bg/remove")
+def remove_bg_standalone(payload: AsciiRemoveBgRequest):
+    """Standalone stateless in-memory AI background remover returning transparent RGBA PNG."""
+    try:
+        return remove_background_transparent(
+            image_data=payload.image_data,
+            model_name=payload.model_name,
+            auto_crop=payload.auto_crop,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Background removal failed: {str(e)}" if _DEBUG else "Background removal failed. Please try another image.",
+        )
 
 
 # --- STATELESS ASCII ART ENGINE ENDPOINTS (ZERO DB STORAGE) ---

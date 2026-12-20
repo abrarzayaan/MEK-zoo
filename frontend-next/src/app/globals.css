@@ -43,6 +43,18 @@
   background-size: 16px 16px;
 }
 
+/* Transparency checkerboard for BG Remover */
+.bg-checkerboard {
+  background-color: #1c1f26;
+  background-image:
+    linear-gradient(45deg, #282c36 25%, transparent 25%),
+    linear-gradient(-45deg, #282c36 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #282c36 75%),
+    linear-gradient(-45deg, transparent 75%, #282c36 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
 /* Hide horizontal scrollbar on compact touch strips */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

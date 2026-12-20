@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Wrench, QrCode, FileSpreadsheet, TerminalSquare, Download } from "lucide-react";
+import { Wrench, QrCode, FileSpreadsheet, TerminalSquare, Download, Scissors, Maximize2 } from "lucide-react";
 import { useStudioStore } from "@/lib/store";
 import { BRAND } from "@/lib/brand";
 import { Button } from "@/components/ui/Button";
@@ -15,13 +15,15 @@ export function Header({ onOpenBulkModal }: HeaderProps) {
   const { activeTab, setActiveTab } = useStudioStore();
 
   const navItems: {
-    id: "studio" | "ascii" | "video";
+    id: "studio" | "ascii" | "bg" | "resize" | "video";
     label: string;
     icon: React.ElementType;
   }[] = [
-    { id: "studio", label: "QR Studio", icon: QrCode },
-    { id: "ascii", label: "ASCII Art", icon: TerminalSquare },
-    { id: "video", label: "Video DL", icon: Download },
+    { id: "studio", label: "Krixel", icon: QrCode },
+    { id: "ascii", label: "Glyphza", icon: TerminalSquare },
+    { id: "bg", label: "Poofzu", icon: Scissors },
+    { id: "resize", label: "Sqizmo", icon: Maximize2 },
+    { id: "video", label: "Yoinkr", icon: Download },
   ];
 
   return (
@@ -67,7 +69,7 @@ export function Header({ onOpenBulkModal }: HeaderProps) {
                   onClick={() => setActiveTab(item.id)}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap",
+                    "flex items-center gap-1.5 px-3 lg:px-4 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap",
                     isActive
                       ? "bg-elevated text-ink shadow-sm"
                       : "text-ink-secondary hover:text-ink"

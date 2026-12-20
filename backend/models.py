@@ -144,11 +144,45 @@ class AsciiRemoveBgRequest(BaseModel):
     auto_crop: bool = Field(default=True, description="Trim excess empty margins around subject")
 
 
+class ImageResizeRequest(BaseModel):
+    image_data: str = Field(..., min_length=10, max_length=16 * 1024 * 1024, description="Base64 image data URI")
+    width: int = Field(..., ge=1, le=8000, description="Custom target width (A)")
+    height: int = Field(..., ge=1, le=8000, description="Custom target height (B)")
+    output_format: str = Field(default="jpeg", max_length=10, description="'jpeg', 'png', or 'webp'")
+    fit_mode: str = Field(default="cover", max_length=16, description="'cover', 'contain', or 'stretch'")
+    bg_color: str = Field(default="#ffffff", max_length=32, description="Fill color for contain mode or transparent->JPEG")
+    quality: int = Field(default=95, ge=1, le=100, description="Output quality when not using target_kb")
+    target_kb: Optional[float] = Field(default=None, ge=5, le=50000, description="Optional target max file size in KB")
+
+    @field_validator("output_format")
+    @classmethod
+    def check_format(cls, v: str) -> str:
+        low = v.strip().lower()
+        if low == "jpg":
+            low = "jpeg"
+        if low not in ("jpeg", "png", "webp"):
+            raise ValueError("output_format must be jpeg, png, or webp")
+        return low
+
+    @field_validator("fit_mode")
+    @classmethod
+    def check_fit(cls, v: str) -> str:
+        low = v.strip().lower()
+        if low not in ("cover", "contain", "stretch"):
+            raise ValueError("fit_mode must be cover, contain, or stretch")
+        return low
+
+    @field_validator("bg_color")
+    @classmethod
+    def check_bg(cls, v: str) -> str:
+        return _validate_color(v, allow_transparent=True) or "#ffffff"
+
+
 class VideoInfoRequest(BaseModel):
     url: str = Field(..., min_length=4, max_length=2048, description="Public video URL (YouTube, Facebook, Instagram, TikTok, etc.)")
 
 
 class VideoDownloadRequest(BaseModel):
     url: str = Field(..., min_length=4, max_length=2048, description="Public video URL to download")
-    format_id: Optional[str] = Field(default="best_auto", max_length=64, description="Format selector returned by /api/video/info")
+    format_id: Optional[str] = Field(default="best_auto", max_length=128, description="Format selector returned by /api/video/info")
     audio_only: bool = Field(default=False, description="Download audio only")

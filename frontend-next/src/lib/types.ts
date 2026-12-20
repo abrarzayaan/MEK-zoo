@@ -187,6 +187,45 @@ export interface AsciiRemoveBgResponse {
   processing_ms: number;
 }
 
+export interface BgRemoveResponse {
+  transparent_data_url: string;
+  model_used: string;
+  width: number;
+  height: number;
+  size_bytes: number;
+  processing_ms: number;
+}
+
+export type ImageOutputFormat = "jpeg" | "png" | "webp";
+export type ImageFitMode = "cover" | "contain" | "stretch";
+
+export interface ImageResizePayload {
+  image_data: string;
+  width: number;
+  height: number;
+  output_format: ImageOutputFormat;
+  fit_mode: ImageFitMode;
+  bg_color?: string;
+  quality?: number;
+  target_kb?: number | null;
+}
+
+export interface ImageResizeResponse {
+  image_data_url: string;
+  format: ImageOutputFormat;
+  ext: string;
+  mime_type: string;
+  width: number;
+  height: number;
+  original_width: number;
+  original_height: number;
+  size_bytes: number;
+  quality_used: number;
+  target_kb?: number | null;
+  target_met: boolean;
+  processing_ms: number;
+}
+
 export interface AsciiGenerateResponse {
   ascii_text: string;
   colored_rows?: [string, string][][] | null;

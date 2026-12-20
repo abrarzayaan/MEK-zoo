@@ -1,3 +1,4 @@
+import glob
 import ipaddress
 import mimetypes
 import os
@@ -25,11 +26,78 @@ _JOBS_LOCK = threading.Lock()
 _JOB_TTL_SECONDS = 1800  # auto-prune stale jobs after 30 minutes
 _MAX_CONCURRENT_JOBS = int(os.getenv("MAX_VIDEO_JOBS", "5"))
 _MAX_DOWNLOAD_BYTES = int(os.getenv("MAX_VIDEO_DOWNLOAD_MB", "500")) * 1024 * 1024
-_FORMAT_ID_RE = re.compile(r"^[a-zA-Z0-9_+/\[\]<=.,-]{1,64}$")
+_FORMAT_ID_RE = re.compile(r"^[a-zA-Z0-9_+/\[\]<=.,-]{1,128}$")
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def _clean_error_message(exc: Exception) -> str:
+    msg = _ANSI_RE.sub("", str(exc or "")).strip()
+    if msg.startswith("ERROR:"):
+        msg = msg[6:].strip()
+    return msg
+
+
+def _base_ydl_opts(extra: Optional[dict] = None) -> dict:
+    """Shared yt-dlp options: disables ANSI color codes, enables Node/Deno JS runtime + EJS solver, and locates FFmpeg."""
+    opts: dict = {
+        "quiet": True,
+        "no_warnings": True,
+        "noprogress": True,
+        "no_color": True,
+        "noplaylist": True,
+    }
+    js_runtimes: dict = {}
+    if shutil.which("deno"):
+        js_runtimes["deno"] = {}
+    node_path = shutil.which("node")
+    if node_path:
+        js_runtimes["node"] = {"path": node_path}
+    if js_runtimes:
+        opts["js_runtimes"] = js_runtimes
+        opts["remote_components"] = ["ejs:github"]
+
+    ffmpeg_path = _find_ffmpeg()
+    if ffmpeg_path:
+        opts["ffmpeg_location"] = os.path.dirname(ffmpeg_path)
+
+    if extra:
+        opts.update(extra)
+    return opts
+
+
+def _find_ffmpeg() -> Optional[str]:
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    # Also check common Windows WinGet / Chocolatey paths in case PATH wasn't refreshed yet
+    local_app = os.environ.get("LOCALAPPDATA", "")
+    candidates = [
+        os.path.join(local_app, "Microsoft", "WinGet", "Links", "ffmpeg.exe"),
+        r"C:\ProgramData\chocolatey\bin\ffmpeg.exe",
+    ]
+    if local_app:
+        candidates.extend(
+            glob.glob(
+                os.path.join(
+                    local_app,
+                    "Microsoft",
+                    "WinGet",
+                    "Packages",
+                    "*FFmpeg*",
+                    "*",
+                    "bin",
+                    "ffmpeg.exe",
+                )
+            )
+        )
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return None
 
 
 def _has_ffmpeg() -> bool:
-    return shutil.which("ffmpeg") is not None
+    return _find_ffmpeg() is not None
 
 
 def _sanitize_filename(name: str, fallback: str = "video") -> str:
@@ -197,10 +265,10 @@ def _build_format_options(info: dict, ffmpeg_available: bool) -> List[Dict]:
         acodec = f.get("acodec") or "none"
 
         if ffmpeg_available and acodec == "none":
-            fmt_selector = f"{f['format_id']}+bestaudio/best[height<={height}]"
+            fmt_selector = f"bestvideo[height<={height}][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<={height}]+bestaudio/best[height<={height}]/best"
             out_ext = "mp4"
         else:
-            fmt_selector = str(f["format_id"])
+            fmt_selector = f"best[height<={height}][ext=mp4]/best[height<={height}]/best"
             out_ext = ext if ext in ("mp4", "webm", "mkv") else "mp4"
 
         label = f"{height}p"
@@ -246,16 +314,26 @@ def extract_video_info(url: str) -> Dict:
     clean_url = _validate_url(url)
     ffmpeg_available = _has_ffmpeg()
 
-    ydl_opts = {
-        "quiet": True,
-        "no_warnings": True,
-        "skip_download": True,
-        "noplaylist": True,
-        "socket_timeout": 20,
-    }
+    ydl_opts = _base_ydl_opts(
+        {
+            "skip_download": True,
+            "socket_timeout": 20,
+        }
+    )
 
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        info = ydl.extract_info(clean_url, download=False)
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(clean_url, download=False)
+    except Exception:
+        fallback_opts = _base_ydl_opts(
+            {
+                "skip_download": True,
+                "socket_timeout": 20,
+                "extractor_args": {"youtube": {"player_client": ["android_vr", "android", "tv", "web"]}},
+            }
+        )
+        with yt_dlp.YoutubeDL(fallback_opts) as ydl:
+            info = ydl.extract_info(clean_url, download=False)
 
     if not info:
         raise ValueError("Could not extract video information from this URL.")
@@ -291,17 +369,16 @@ def _build_ydl_download_opts(
 ) -> dict:
     outtmpl = os.path.join(temp_dir, "%(title).90s.%(ext)s")
     safe_format_id = _validate_format_id(format_id)
-    ydl_opts: dict = {
-        "outtmpl": outtmpl,
-        "quiet": True,
-        "no_warnings": True,
-        "noprogress": True,
-        "noplaylist": True,
-        "socket_timeout": 30,
-        "retries": 3,
-        "fragment_retries": 3,
-        "max_filesize": _MAX_DOWNLOAD_BYTES,
-    }
+    ydl_opts: dict = _base_ydl_opts(
+        {
+            "outtmpl": outtmpl,
+            "socket_timeout": 30,
+            "retries": 5,
+            "fragment_retries": 5,
+            "http_chunk_size": 10 * 1024 * 1024,
+            "max_filesize": _MAX_DOWNLOAD_BYTES,
+        }
+    )
     if progress_hooks:
         ydl_opts["progress_hooks"] = progress_hooks
 
@@ -324,8 +401,14 @@ def _build_ydl_download_opts(
         else:
             ydl_opts["format"] = "best[ext=mp4]/best"
     else:
-        ydl_opts["format"] = safe_format_id
-        if ffmpeg_available and "+" in safe_format_id:
+        # Always guarantee a resilient fallback chain so YouTube format churn doesn't abort downloads
+        if "/best" in safe_format_id:
+            ydl_opts["format"] = safe_format_id
+        elif ffmpeg_available:
+            ydl_opts["format"] = f"{safe_format_id}/bestvideo+bestaudio/best"
+        else:
+            ydl_opts["format"] = f"{safe_format_id}/best"
+        if ffmpeg_available and ("+" in safe_format_id or "bestvideo" in safe_format_id):
             ydl_opts["merge_output_format"] = "mp4"
     return ydl_opts
 
@@ -382,8 +465,62 @@ def _run_download_job(
             progress_hooks=[progress_hook],
         )
 
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=True)
+        attempts = [
+            ydl_opts,
+            {
+                **ydl_opts,
+                "format": "bestaudio/best" if audio_only else (
+                    "bestvideo+bestaudio/best" if ffmpeg_available else "best"
+                ),
+                "extractor_args": {"youtube": {"player_client": ["tv_embedded", "tv", "web"]}},
+            },
+            {
+                **ydl_opts,
+                "format": "bestaudio/best" if audio_only else (
+                    "bestvideo+bestaudio/best" if ffmpeg_available else "best"
+                ),
+                "extractor_args": {"youtube": {"player_client": ["android_vr", "android"]}},
+            },
+            {
+                **ydl_opts,
+                "format": "bestaudio/best" if audio_only else (
+                    "bestvideo+bestaudio/best" if ffmpeg_available else "18/best"
+                ),
+                "extractor_args": {"youtube": {"player_client": ["ios", "mweb", "web_embedded"]}},
+            },
+        ]
+        info = None
+        last_exc: Optional[Exception] = None
+        retry_markers = (
+            "Requested format is not available",
+            "HTTP Error 403",
+            "403: Forbidden",
+            "Sign in to confirm",
+        )
+        for idx, attempt_opts in enumerate(attempts):
+            try:
+                with yt_dlp.YoutubeDL(attempt_opts) as ydl:
+                    info = ydl.extract_info(url, download=True)
+                last_exc = None
+                break
+            except DownloadCancelledError:
+                raise
+            except Exception as dl_exc:
+                last_exc = dl_exc
+                err_text = str(dl_exc)
+                if idx < len(attempts) - 1 and any(m in err_text for m in retry_markers):
+                    # Remove stale partial files before trying the next client strategy
+                    for fname in os.listdir(temp_dir):
+                        fpath = os.path.join(temp_dir, fname)
+                        if os.path.isfile(fpath):
+                            try:
+                                os.remove(fpath)
+                            except OSError:
+                                pass
+                    continue
+                raise
+        if last_exc is not None:
+            raise last_exc
 
         with _JOBS_LOCK:
             j = _JOBS.get(job_id)
@@ -441,8 +578,14 @@ def _run_download_job(
                 if j.get("cancelled"):
                     j["status"] = "cancelled"
                 else:
+                    clean_err = _clean_error_message(exc)
+                    if "Requested format is not available" in clean_err and not ffmpeg_available:
+                        clean_err = (
+                            "No pre-merged stream available for this video. "
+                            "Install FFmpeg on the server (or try Audio mode) to download it."
+                        )
                     j["status"] = "error"
-                    j["error"] = str(exc)
+                    j["error"] = clean_err
                 j["temp_dir"] = None
                 j["file_path"] = None
                 j["updated_at"] = time.time()

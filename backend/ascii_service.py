@@ -216,6 +216,63 @@ def remove_image_background(
     }
 
 
+def remove_background_transparent(
+    image_data: str,
+    model_name: str = "birefnet-general",
+    auto_crop: bool = False,
+) -> Dict:
+    """
+    Standalone studio-grade stateless AI background remover.
+    Returns a lossless transparent RGBA PNG data URL so the client can preview
+    and export with transparency, any custom solid color, or gradients instantly.
+    """
+    start = time.perf_counter()
+    from rembg import remove
+
+    allowed_models = {"birefnet-general", "isnet-general-use", "u2net"}
+    safe_model = model_name if model_name in allowed_models else "birefnet-general"
+
+    img = _decode_raw_image(image_data).convert("RGB")
+    max_edge = 1600
+    if max(img.size) > max_edge:
+        img.thumbnail((max_edge, max_edge), Image.Resampling.LANCZOS)
+
+    session = _get_rembg_session(safe_model)
+    cutout_rgba = remove(
+        img,
+        session=session,
+        post_process_mask=True,
+        alpha_matting=False,
+    )
+
+    if cutout_rgba.mode != "RGBA":
+        cutout_rgba = cutout_rgba.convert("RGBA")
+
+    # Crisp edge halo cleanup
+    r_ch, g_ch, b_ch, a_ch = cutout_rgba.split()
+    lut = [0 if i < 16 else (255 if i > 245 else i) for i in range(256)]
+    a_clean = a_ch.point(lut)
+    cutout_rgba = Image.merge("RGBA", (r_ch, g_ch, b_ch, a_clean))
+
+    if auto_crop:
+        cutout_rgba = _auto_crop_subject(cutout_rgba, pad_ratio=0.05)
+
+    png_buf = io.BytesIO()
+    cutout_rgba.save(png_buf, format="PNG", optimize=True)
+    png_bytes = png_buf.getvalue()
+    transparent_data_url = "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")
+
+    elapsed_ms = round((time.perf_counter() - start) * 1000, 1)
+    return {
+        "transparent_data_url": transparent_data_url,
+        "model_used": safe_model,
+        "width": cutout_rgba.width,
+        "height": cutout_rgba.height,
+        "size_bytes": len(png_bytes),
+        "processing_ms": elapsed_ms,
+    }
+
+
 def _flatten_with_bg(img: Image.Image, bg_fill: str) -> Tuple[Image.Image, Optional[Image.Image]]:
     """
     Prepare RGB image + optional alpha mask depending on bg_fill:

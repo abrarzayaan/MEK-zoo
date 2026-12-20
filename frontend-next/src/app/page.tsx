@@ -23,6 +23,8 @@ import { LogoUploader } from "@/components/studio/LogoUploader";
 import { CtaFrameCustom } from "@/components/studio/CtaFrameCustom";
 import { LivePreviewCard } from "@/components/preview/LivePreviewCard";
 import { AsciiStudioView } from "@/components/ascii/AsciiStudioView";
+import { BgRemoverView } from "@/components/bg/BgRemoverView";
+import { ImageResizerView } from "@/components/image/ImageResizerView";
 import { VideoDownloaderView } from "@/components/video/VideoDownloaderView";
 import { BulkGeneratorModal } from "@/components/modals/BulkGeneratorModal";
 import { SaveBrandKitModal } from "@/components/modals/SaveBrandKitModal";
@@ -283,6 +285,10 @@ export default function Home() {
           </div>
         ) : activeTab === "ascii" ? (
           <AsciiStudioView />
+        ) : activeTab === "bg" ? (
+          <BgRemoverView />
+        ) : activeTab === "resize" ? (
+          <ImageResizerView />
         ) : (
           <VideoDownloaderView />
         )}

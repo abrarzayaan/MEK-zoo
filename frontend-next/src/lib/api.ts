@@ -3,6 +3,9 @@ import {
   AsciiGeneratePayload,
   AsciiGenerateResponse,
   AsciiRemoveBgResponse,
+  BgRemoveResponse,
+  ImageResizePayload,
+  ImageResizeResponse,
   VideoInfoResponse,
   VideoJobProgress,
 } from "./types";
@@ -49,6 +52,41 @@ export const api = {
       throw new Error(err.detail || "Bulk generation failed");
     }
     return res.blob();
+  },
+
+  // Stateless Custom AxB Image Resizer & Target-KB Optimizer
+  async resizeImage(payload: ImageResizePayload): Promise<ImageResizeResponse> {
+    const res = await fetch(`${BASE_URL}/api/image/resize`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Image resize failed" }));
+      throw new Error(err.detail || "Image resize failed");
+    }
+    return res.json();
+  },
+
+  // Standalone Stateless AI Background Remover (transparent RGBA PNG)
+  async removeBackground(
+    image_data: string,
+    options?: { model_name?: string; auto_crop?: boolean }
+  ): Promise<BgRemoveResponse> {
+    const res = await fetch(`${BASE_URL}/api/bg/remove`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        image_data,
+        model_name: options?.model_name ?? "birefnet-general",
+        auto_crop: options?.auto_crop ?? false,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Background removal failed" }));
+      throw new Error(err.detail || "Background removal failed");
+    }
+    return res.json();
   },
 
   // Stateless ASCII Art Studio (zero DB persistence)

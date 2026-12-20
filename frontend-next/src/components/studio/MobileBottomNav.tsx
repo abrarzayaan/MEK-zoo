@@ -1,18 +1,20 @@
 "use client";
 
 import React from "react";
-import { QrCode, TerminalSquare, Download } from "lucide-react";
+import { QrCode, TerminalSquare, Download, Scissors, Maximize2 } from "lucide-react";
 import { useStudioStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS: {
-  id: "studio" | "ascii" | "video";
+  id: "studio" | "ascii" | "bg" | "resize" | "video";
   label: string;
   icon: React.ElementType;
 }[] = [
-  { id: "studio", label: "QR Studio", icon: QrCode },
-  { id: "ascii", label: "ASCII Art", icon: TerminalSquare },
-  { id: "video", label: "Video DL", icon: Download },
+  { id: "studio", label: "Krixel", icon: QrCode },
+  { id: "ascii", label: "Glyphza", icon: TerminalSquare },
+  { id: "bg", label: "Poofzu", icon: Scissors },
+  { id: "resize", label: "Sqizmo", icon: Maximize2 },
+  { id: "video", label: "Yoinkr", icon: Download },
 ];
 
 export function MobileBottomNav() {
@@ -23,7 +25,7 @@ export function MobileBottomNav() {
       aria-label="Primary mobile navigation"
       className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur-lg border-t border-line pb-safe"
     >
-      <div className="grid grid-cols-3 gap-1 px-2 pt-1.5">
+      <div className="grid grid-cols-5 gap-0.5 px-1.5 pt-1.5">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;

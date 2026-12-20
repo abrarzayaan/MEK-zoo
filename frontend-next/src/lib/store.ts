@@ -33,8 +33,8 @@ function saveLocalBrandKits(kits: BrandKitRecord[]) {
 
 export interface StudioState {
   // Navigation (100% stateless tools)
-  activeTab: "studio" | "ascii" | "video";
-  setActiveTab: (tab: "studio" | "ascii" | "video") => void;
+  activeTab: "studio" | "ascii" | "bg" | "resize" | "video";
+  setActiveTab: (tab: "studio" | "ascii" | "bg" | "resize" | "video") => void;
 
   // Studio configuration
   title: string;
