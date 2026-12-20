@@ -296,14 +296,22 @@ export function VideoDownloaderView() {
       {/* URL Input Card */}
       <Card>
         <CardContent className="p-4 sm:p-6">
-          <form onSubmit={handleFetchInfo} className="space-y-3">
+          <form onSubmit={handleFetchInfo} autoComplete="off" className="space-y-3">
             <Label htmlFor="video-url-input">Video URL</Label>
             <div className="flex flex-col sm:flex-row gap-2.5">
               <div className="relative flex-1">
                 <Link2 className="h-4 w-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
                   id="video-url-input"
-                  type="url"
+                  name="video_url_no_autofill"
+                  type="text"
+                  inputMode="url"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  data-lpignore="true"
+                  data-form-type="other"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder="https://www.youtube.com/watch?v=... or any video link"

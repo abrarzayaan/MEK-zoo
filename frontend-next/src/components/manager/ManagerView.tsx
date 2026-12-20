@@ -133,6 +133,14 @@ export function ManagerView({ onOpenBulkModal, onOpenNewFolderModal }: ManagerVi
         <div className="relative flex-1">
           <Search className="h-4 w-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <Input
+            type="search"
+            name="qr_search_no_autofill"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            data-lpignore="true"
+            data-form-type="other"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name, short code, or destination URL..."
