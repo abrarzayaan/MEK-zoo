@@ -13,6 +13,14 @@ from backend.ascii_service import (
     remove_image_background,
     render_ascii_to_png,
 )
+from backend.brand import (
+    APP_DESCRIPTION,
+    APP_NAME,
+    APP_TAGLINE,
+    DEFAULT_QR_TITLE,
+    DEFAULT_QR_URL,
+    FILE_PREFIX,
+)
 from backend.models import (
     AsciiGenerateRequest,
     AsciiRemoveBgRequest,
@@ -34,8 +42,8 @@ from backend.video_service import (
 )
 
 app = FastAPI(
-    title="SwissKit API",
-    description="100% stateless personal daily utility toolkit: QR Studio, ASCII Art Studio with AI Background Removal, and Video Downloader. Zero database, zero tracking.",
+    title=f"{APP_NAME} API",
+    description=APP_DESCRIPTION,
     version="3.0.0",
 )
 
@@ -51,7 +59,8 @@ app.add_middleware(
 @app.get("/")
 def health_check():
     return {
-        "name": "SwissKit",
+        "name": APP_NAME,
+        "tagline": APP_TAGLINE,
         "status": "running",
         "mode": "stateless (no database)",
         "tools": ["qr-studio", "ascii-art", "video-downloader"],
@@ -68,7 +77,7 @@ def preview_qr(
 ):
     """Generate instant live QR code (PNG, SVG vector, or 300 DPI Print PDF) purely in memory."""
     try:
-        content = payload.target_url or "https://swisskit.app"
+        content = payload.target_url or DEFAULT_QR_URL
         fmt = format.lower()
         ec = "H" if (payload.logo_type != "none" or payload.logo_data) else payload.error_correction
 
@@ -86,7 +95,7 @@ def preview_qr(
         if fmt == "pdf":
             pdf_bytes = generate_qr_pdf(
                 data=content,
-                title=payload.title or "SwissKit QR",
+                title=payload.title or DEFAULT_QR_TITLE,
                 fg_color=payload.fg_color,
                 bg_color=payload.bg_color,
                 gradient_type=payload.gradient_type,
@@ -143,7 +152,7 @@ def download_bulk_template():
     return Response(
         content=sample_csv,
         media_type="text/csv",
-        headers={"Content-Disposition": 'attachment; filename="swisskit_bulk_template.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="{FILE_PREFIX}_bulk_template.csv"'},
     )
 
 
@@ -209,7 +218,7 @@ def generate_bulk_qrs(payload: BulkQRCreateRequest):
     return Response(
         content=zip_buffer.getvalue(),
         media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="swisskit_bulk_{timestamp}.zip"'},
+        headers={"Content-Disposition": f'attachment; filename="{FILE_PREFIX}_bulk_{timestamp}.zip"'},
     )
 
 
@@ -263,9 +272,9 @@ def export_ascii_png(payload: AsciiGenerateRequest):
         )
         safe_preset = payload.preset.lower() if payload.preset else "original"
         filename = (
-            f"swisskit_ascii_{safe_preset}_2k.png"
+            f"{FILE_PREFIX}_ascii_{safe_preset}_2k.png"
             if safe_preset != "original"
-            else "swisskit_ascii_hd.png"
+            else f"{FILE_PREFIX}_ascii_hd.png"
         )
         return Response(
             content=png_bytes,

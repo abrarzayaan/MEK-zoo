@@ -15,6 +15,7 @@ import {
   ChevronUp,
 } from "lucide-react";
 import { useStudioStore } from "@/lib/store";
+import { BRAND } from "@/lib/brand";
 import { ContentType } from "@/lib/types";
 import { Input, Textarea, Select, Label } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -79,12 +80,12 @@ export function ContentSection() {
     query: "Gulshan 2, Dhaka, Bangladesh",
   });
 
-  const [appLinkState, setAppLinkState] = useState({
-    scheme: "instagram://user?username=swisskit",
-    fallback: "https://instagram.com/swisskit",
+  const [appLinkState, setAppLinkState] = useState<{ scheme: string; fallback: string }>({
+    scheme: BRAND.sampleSocialScheme,
+    fallback: BRAND.sampleSocialUrl,
   });
 
-  const [rawText, setRawText] = useState("Hello from SwissKit!");
+  const [rawText, setRawText] = useState(`Hello from ${BRAND.name}!`);
 
   useEffect(() => {
     let payload = target_url;

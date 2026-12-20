@@ -4,6 +4,7 @@ import React, { useState, useRef } from "react";
 import { FileSpreadsheet, Upload, Download, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { BRAND } from "@/lib/brand";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 
@@ -24,7 +25,7 @@ export function BulkGeneratorModal({ isOpen, onClose }: BulkGeneratorModalProps)
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "swisskit_bulk_template.csv";
+      link.download = `${BRAND.filePrefix}_bulk_template.csv`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -71,7 +72,7 @@ export function BulkGeneratorModal({ isOpen, onClose }: BulkGeneratorModalProps)
       const url = URL.createObjectURL(zipBlob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `swisskit-bulk-${Date.now()}.zip`;
+      link.download = `${BRAND.filePrefix}-bulk-${Date.now()}.zip`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);

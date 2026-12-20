@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
+import { BRAND } from "@/lib/brand";
 import Providers from "./providers";
 import "./globals.css";
 
@@ -10,9 +11,8 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "SwissKit — All-in-One Daily Utility Toolkit",
-  description:
-    "Your personal Swiss Army toolkit: Dynamic QR Studio & Manager, ASCII Art Studio with AI Background Removal, and Video Downloader.",
+  title: `${BRAND.name} — ${BRAND.tagline}`,
+  description: BRAND.description,
 };
 
 export default function RootLayout({

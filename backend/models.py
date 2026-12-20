@@ -1,9 +1,10 @@
 from typing import Optional
 from pydantic import BaseModel, Field
+from backend.brand import DEFAULT_QR_TITLE
 
 
 class QRCodeCreateRequest(BaseModel):
-    title: str = Field(default="SwissKit QR", max_length=100)
+    title: str = Field(default=DEFAULT_QR_TITLE, max_length=100)
     qr_type: str = Field(default="static", description="Stateless direct QR code")
     content_type: str = Field(
         default="url",

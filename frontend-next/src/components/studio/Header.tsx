@@ -3,6 +3,7 @@
 import React from "react";
 import { Wrench, QrCode, FileSpreadsheet, TerminalSquare, Download } from "lucide-react";
 import { useStudioStore } from "@/lib/store";
+import { BRAND } from "@/lib/brand";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 
@@ -40,14 +41,14 @@ export function Header({ onOpenBulkModal }: HeaderProps) {
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-sm sm:text-base text-ink tracking-tight">
-                  SwissKit
+                  {BRAND.name}
                 </span>
                 <span className="hidden sm:inline-block text-[10px] font-medium text-ink-muted bg-elevated px-1.5 py-0.5 rounded-md">
-                  Toolkit
+                  {BRAND.badge}
                 </span>
               </div>
               <p className="text-[11px] text-ink-muted leading-none hidden sm:block">
-                All-in-One Daily Tools
+                {BRAND.tagline}
               </p>
             </div>
           </button>

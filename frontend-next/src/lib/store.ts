@@ -10,7 +10,9 @@ import {
   BrandKitRecord,
 } from "./types";
 
-const BRAND_KITS_STORAGE_KEY = "swisskit_brand_kits_v1";
+import { BRAND } from "./brand";
+
+const BRAND_KITS_STORAGE_KEY = BRAND.presetsStorageKey;
 
 function loadLocalBrandKits(): BrandKitRecord[] {
   if (typeof window === "undefined") return [];
@@ -86,7 +88,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   activeTab: "studio",
   setActiveTab: (tab) => set({ activeTab: tab }),
 
-  title: "SwissKit QR",
+  title: BRAND.defaultQrTitle,
   content_type: "url",
   target_url: "https://example.com",
   fg_color: "#111827",

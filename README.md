@@ -1,4 +1,4 @@
-# ⚡ SwissKit — All-in-One Daily Utility Toolkit
+# ⚡ MEK-zoo — Playful builder playground
 
 [![Next.js](https://img.shields.io/badge/Next.js-14%2B%20App%20Router-black?style=flat&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4%2B-38B2AC?style=flat&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
@@ -8,7 +8,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **All-in-one personal daily utility toolkit: Dynamic QR Studio, ASCII Art Studio with AI Background Removal (`BiRefNet`), and Stateless Video Downloader (`yt-dlp`).**  
+> **Playful builder playground — Stateless QR Studio, ASCII Art Studio with AI Background Removal (`BiRefNet`), and Video Downloader (`yt-dlp`).**  
 > Built with high-performance Python FastAPI engine and a modern, human-crafted Next.js frontend (Tailwind CSS, Shadcn/Radix UI, Framer Motion, Lucide Icons).
 
 ---
@@ -16,7 +16,7 @@
 ## 📖 Table of Contents
 
 - [Overview](#-overview)
-- [Why SwissKit? (Core Value Proposition)](#-why-swisskit-core-value-proposition)
+- [Why MEK-zoo? (Core Value Proposition)](#-why-mek-zoo-core-value-proposition)
 - [System Architecture & Core Modules](#-system-architecture--core-modules)
   - [Module A: Visual Customization Studio](#module-a-visual-customization-studio)
   - [Module B: Real-Time Scannability Guard](#module-b-real-time-scannability-guard)
@@ -37,7 +37,7 @@
 
 ## 🌟 Overview
 
-**SwissKit** is a full-featured, developer-friendly, all-in-one personal utility toolkit combining a **Dynamic QR Studio & Telemetry Manager**, an **ASCII Art Studio with AI Background Removal & 2K Wallpaper Export**, and a **Stateless Video Downloader**.
+**MEK-zoo** is a playful builder playground combining a **Stateless QR Studio**, an **ASCII Art Studio with AI Background Removal & 2K Wallpaper Export**, and a **Video Downloader** with live progress & cancel support. Zero database, zero tracking.
 
 Most commercial QR providers gate essential features behind costly recurring subscriptions, suddenly disable printed codes when free trials expire, restrict vector exports (SVG/PDF), and route scans through sluggish intermediate ad pages.
 
@@ -45,9 +45,9 @@ SwissKit provides a **100% free, permanent, privacy-focused, and ultra-fast** se
 
 ---
 
-## 💎 Why SwissKit? (Core Value Proposition)
+## 💎 Why MEK-zoo? (Core Value Proposition)
 
-| Feature | Standard Commercial Services | SwissKit |
+| Feature | Standard Commercial Services | MEK-zoo |
 |:---|:---|:---|
 | **Dynamic QR Expiration** | Hidden 7–14 day trial paywalls; codes stop working | **Permanent, lifetime-editable dynamic short-links** |
 | **Vector Exports (Print/Billboard)** | Paid tier lock; low-res watermarked PNGs | **Unrestricted SVG, High-Res PNG (up to 4K), and PDF** |
@@ -151,7 +151,7 @@ flowchart TD
 ## 📁 Project Structure
 
 ```
-SmartQR-Management/
+MEK-zoo/
 ├── backend/                  # FastAPI Core Engine
 │   ├── app.py                # REST API, routing rules, redirects, export endpoints
 │   ├── database.py           # SQLite connection, CRUD, anonymized salted telemetry
@@ -195,7 +195,7 @@ Ensure you have the following installed on your system:
 
 1. **Clone or Navigate to the Project Directory**:
    ```bash
-   cd c:\Project\test_projects\SmartQR-Management
+   cd c:\Project\test_projects\MEK-zoo
    ```
 
 2. **Create and Activate a Virtual Environment** (Recommended):
@@ -255,8 +255,8 @@ Ensure you have the following installed on your system:
 ## 📚 Related Documentation
 
 For in-depth technical details and development tracking, refer to:
-- 📑 **[FEATURE.md](file:///c:/Project/test_projects/SmartQR-Management/FEATURE.md)** — Comprehensive architectural specification covering all mathematical models, WCAG contrast formulas, and schema designs.
-- 📋 **[TASK.md](file:///c:/Project/test_projects/SmartQR-Management/TASK.md)** — Actionable, phased engineering task breakdown with acceptance criteria and status tracking.
+- 📑 **[FEATURE.md](file:///c:/Project/test_projects/MEK-zoo/FEATURE.md)** — Comprehensive architectural specification covering all mathematical models, WCAG contrast formulas, and schema designs.
+- 📋 **[TASK.md](file:///c:/Project/test_projects/MEK-zoo/TASK.md)** — Actionable, phased engineering task breakdown with acceptance criteria and status tracking.
 
 ---
 

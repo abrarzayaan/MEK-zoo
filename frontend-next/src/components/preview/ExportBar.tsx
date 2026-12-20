@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Download, Copy, Check, FileDown, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { useStudioStore } from "@/lib/store";
+import { BRAND } from "@/lib/brand";
 import { copyToClipboard } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 
@@ -30,7 +31,7 @@ export function ExportBar({ previewBlob }: ExportBarProps) {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `swisskit-qr-${Date.now()}-${size}px.png`;
+      link.download = `${BRAND.filePrefix}-qr-${Date.now()}-${size}px.png`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -57,7 +58,7 @@ export function ExportBar({ previewBlob }: ExportBarProps) {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `swisskit-qr-vector-${Date.now()}.svg`;
+      link.download = `${BRAND.filePrefix}-qr-vector-${Date.now()}.svg`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -84,7 +85,7 @@ export function ExportBar({ previewBlob }: ExportBarProps) {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `swisskit-qr-print-300dpi-${Date.now()}.pdf`;
+      link.download = `${BRAND.filePrefix}-qr-print-300dpi-${Date.now()}.pdf`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);

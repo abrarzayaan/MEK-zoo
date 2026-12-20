@@ -532,7 +532,7 @@ def generate_qr_svg(
 
 def generate_qr_pdf(
     data: str,
-    title: str = "Smart QR Code",
+    title: str = "MEK-zoo QR",
     fg_color: str = "#0f172a",
     bg_color: str = "#ffffff",
     gradient_type: str = "solid",
