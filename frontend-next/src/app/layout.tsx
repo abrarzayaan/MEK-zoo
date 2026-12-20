@@ -32,7 +32,7 @@ export default function RootLayout({
             closeButton
             richColors
             offset={16}
-            mobileOffset={84}
+            mobileOffset={16}
             toastOptions={{
               style: {
                 background: "#181A1F",

@@ -13,7 +13,6 @@ import {
   Eye,
 } from "lucide-react";
 import { Header } from "@/components/studio/Header";
-import { MobileBottomNav } from "@/components/studio/MobileBottomNav";
 import { BrandKitBar } from "@/components/studio/BrandKitBar";
 import { ContentSection } from "@/components/studio/ContentSection";
 import { PatternSelector } from "@/components/studio/PatternSelector";
@@ -80,7 +79,7 @@ export default function Home() {
     <div className="min-h-dvh bg-canvas text-ink flex flex-col">
       <Header onOpenBulkModal={() => setIsBulkOpen(true)} />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 md:px-8 pt-4 sm:pt-6 md:pt-8 pb-mobile-nav md:pb-8">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 md:px-8 pt-4 sm:pt-6 md:pt-8 pb-8 pb-safe">
         {activeTab === "studio" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
             {/* Mobile & Tablet 3-Pane Segmented Switcher (replaces long scrolling) */}
@@ -294,7 +293,6 @@ export default function Home() {
         )}
       </main>
 
-      <MobileBottomNav />
       <BulkGeneratorModal isOpen={isBulkOpen} onClose={() => setIsBulkOpen(false)} />
       <SaveBrandKitModal isOpen={isSaveKitOpen} onClose={() => setIsSaveKitOpen(false)} />
     </div>
