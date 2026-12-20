@@ -278,7 +278,7 @@ def _run_download_job(
     audio_only: bool,
 ) -> None:
     ffmpeg_available = _has_ffmpeg()
-    temp_dir = tempfile.mkdtemp(prefix="smartqr_vid_")
+    temp_dir = tempfile.mkdtemp(prefix="swisskit_vid_")
 
     with _JOBS_LOCK:
         job = _JOBS.get(job_id)
@@ -493,7 +493,7 @@ def download_video_to_temp(
     """Direct synchronous download fallback (kept for compatibility)."""
     clean_url = _validate_url(url)
     ffmpeg_available = _has_ffmpeg()
-    temp_dir = tempfile.mkdtemp(prefix="smartqr_vid_")
+    temp_dir = tempfile.mkdtemp(prefix="swisskit_vid_")
 
     try:
         ydl_opts = _build_ydl_download_opts(

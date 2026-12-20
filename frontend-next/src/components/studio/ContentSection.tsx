@@ -13,8 +13,6 @@ import {
   AlignLeft,
   ChevronDown,
   ChevronUp,
-  Zap,
-  Shield,
 } from "lucide-react";
 import { useStudioStore } from "@/lib/store";
 import { ContentType } from "@/lib/types";
@@ -38,7 +36,7 @@ const MORE_TYPES: { id: ContentType; label: string; icon: React.ElementType }[] 
 ];
 
 export function ContentSection() {
-  const { title, content_type, qr_type, target_url, setField } = useStudioStore();
+  const { title, content_type, target_url, setField } = useStudioStore();
   const [showMoreTypes, setShowMoreTypes] = useState(
     MORE_TYPES.some((t) => t.id === content_type)
   );
@@ -82,11 +80,11 @@ export function ContentSection() {
   });
 
   const [appLinkState, setAppLinkState] = useState({
-    scheme: "instagram://user?username=smartqr",
-    fallback: "https://instagram.com/smartqr",
+    scheme: "instagram://user?username=swisskit",
+    fallback: "https://instagram.com/swisskit",
   });
 
-  const [rawText, setRawText] = useState("Hello from SmartQR!");
+  const [rawText, setRawText] = useState("Hello from SwissKit!");
 
   useEffect(() => {
     let payload = target_url;
@@ -396,64 +394,6 @@ export function ContentSection() {
             />
           </div>
         )}
-      </div>
-
-      {/* Simple Dynamic vs Static Mode Cards */}
-      <div className="pt-2 border-t border-line">
-        <Label>QR Mode</Label>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => setField("qr_type", "dynamic")}
-            className={cn(
-              "flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all",
-              qr_type === "dynamic"
-                ? "border-emerald-500/70 bg-emerald-500/10 ring-2 ring-emerald-500/15"
-                : "border-line bg-canvas hover:border-line-strong"
-            )}
-          >
-            <div
-              className={cn(
-                "h-8 w-8 rounded-lg flex items-center justify-center shrink-0",
-                qr_type === "dynamic" ? "bg-emerald-500 text-zinc-950" : "bg-elevated text-ink-muted"
-              )}
-            >
-              <Zap className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="text-xs font-semibold text-ink">Dynamic (Recommended)</div>
-              <p className="text-[11px] text-ink-muted mt-0.5 leading-snug">
-                Edit destination anytime & track live scan analytics.
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setField("qr_type", "static")}
-            className={cn(
-              "flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all",
-              qr_type === "static"
-                ? "border-zinc-400 bg-elevated ring-2 ring-zinc-400/15"
-                : "border-line bg-canvas hover:border-line-strong"
-            )}
-          >
-            <div
-              className={cn(
-                "h-8 w-8 rounded-lg flex items-center justify-center shrink-0",
-                qr_type === "static" ? "bg-zinc-200 text-zinc-950" : "bg-elevated text-ink-muted"
-              )}
-            >
-              <Shield className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="text-xs font-semibold text-ink">Static (Direct)</div>
-              <p className="text-[11px] text-ink-muted mt-0.5 leading-snug">
-                Encodes data directly. Works offline, cannot be edited later.
-              </p>
-            </div>
-          </button>
-        </div>
       </div>
     </div>
   );

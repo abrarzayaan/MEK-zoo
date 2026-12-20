@@ -2,9 +2,7 @@
 
 import React, { useState } from "react";
 import { BookmarkPlus } from "lucide-react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { api } from "@/lib/api";
 import { useStudioStore } from "@/lib/store";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -16,39 +14,23 @@ interface SaveBrandKitModalProps {
 }
 
 export function SaveBrandKitModal({ isOpen, onClose }: SaveBrandKitModalProps) {
-  const queryClient = useQueryClient();
   const store = useStudioStore();
   const [name, setName] = useState("");
 
-  const saveMutation = useMutation({
-    mutationFn: () =>
-      api.createBrandKit({
-        name,
-        fg_color: store.fg_color,
-        bg_color: store.bg_color,
-        gradient_type: store.gradient_type,
-        fg_color_2: store.fg_color_2,
-        dot_style: store.dot_style,
-        eye_frame: store.eye_frame,
-        eye_ball: store.eye_ball,
-        eye_color: store.has_custom_eye_color ? store.eye_color : null,
-        logo_data: store.logo_data,
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["brand-kits"] });
-      toast.success(`Brand Kit "${name}" saved`);
-      setName("");
-      onClose();
-    },
-    onError: () => toast.error("Failed to save Brand Kit"),
-  });
+  const handleSave = () => {
+    if (!name.trim()) return;
+    store.saveLocalBrandKit(name.trim());
+    toast.success(`Preset "${name.trim()}" saved in your browser`);
+    setName("");
+    onClose();
+  };
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Save Brand Kit"
-      description="Reuse your current colors, dot style, eyes, and logo with 1 click"
+      title="Save Style Preset"
+      description="Saved locally in your browser (zero server database)"
       icon={<BookmarkPlus className="h-4 w-4" />}
       maxWidth="md"
       footer={
@@ -58,23 +40,23 @@ export function SaveBrandKitModal({ isOpen, onClose }: SaveBrandKitModalProps) {
           </Button>
           <Button
             variant="primary"
-            loading={saveMutation.isPending}
             disabled={!name.trim()}
-            onClick={() => saveMutation.mutate()}
+            onClick={handleSave}
             leftIcon={<BookmarkPlus className="h-4 w-4" />}
           >
-            Save Kit
+            Save Preset
           </Button>
         </>
       }
     >
       <div className="space-y-4">
         <div>
-          <Label>Kit Name</Label>
+          <Label>Preset Name</Label>
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Company Brand, Minimal Black"
+            placeholder="e.g. Dark Emerald, Clean Black"
+            autoComplete="off"
           />
         </div>
 

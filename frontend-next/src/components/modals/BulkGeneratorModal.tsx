@@ -24,7 +24,7 @@ export function BulkGeneratorModal({ isOpen, onClose }: BulkGeneratorModalProps)
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "smartqr_bulk_template.csv";
+      link.download = "swisskit_bulk_template.csv";
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -71,7 +71,7 @@ export function BulkGeneratorModal({ isOpen, onClose }: BulkGeneratorModalProps)
       const url = URL.createObjectURL(zipBlob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `smartqr-bulk-${Date.now()}.zip`;
+      link.download = `swisskit-bulk-${Date.now()}.zip`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -159,7 +159,7 @@ export function BulkGeneratorModal({ isOpen, onClose }: BulkGeneratorModalProps)
                 <Upload className="h-7 w-7 text-ink-muted mx-auto mb-2" />
                 <div className="font-semibold text-ink">Click to select CSV file</div>
                 <div className="text-[11px] text-ink-muted mt-1">
-                  Columns: title, target_url, qr_type, fg_color, bg_color
+                  Columns: title, target_url (optional: fg_color, bg_color)
                 </div>
               </div>
             )}

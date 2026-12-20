@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import {
-  QRType,
   ContentType,
   GradientType,
   DotStyle,
@@ -10,16 +9,33 @@ import {
   QRCodeCreatePayload,
   BrandKitRecord,
 } from "./types";
-import { getContrastRatio } from "./utils";
+
+const BRAND_KITS_STORAGE_KEY = "swisskit_brand_kits_v1";
+
+function loadLocalBrandKits(): BrandKitRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(BRAND_KITS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalBrandKits(kits: BrandKitRecord[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(BRAND_KITS_STORAGE_KEY, JSON.stringify(kits));
+  } catch {}
+}
 
 export interface StudioState {
-  // Navigation
-  activeTab: "studio" | "manager" | "ascii" | "video";
-  setActiveTab: (tab: "studio" | "manager" | "ascii" | "video") => void;
+  // Navigation (100% stateless tools)
+  activeTab: "studio" | "ascii" | "video";
+  setActiveTab: (tab: "studio" | "ascii" | "video") => void;
 
   // Studio configuration
   title: string;
-  qr_type: QRType;
   content_type: ContentType;
   target_url: string;
   fg_color: string;
@@ -39,10 +55,12 @@ export interface StudioState {
   frame_style: FrameStyle;
   frame_text: string;
   frame_color: string;
-  folder_id: number | null;
-  password: string | null;
-  scan_limit: number | null;
-  expires_at: string | null;
+
+  // Local browser-only brand kits (no server database)
+  customBrandKits: BrandKitRecord[];
+  hydrateBrandKits: () => void;
+  saveLocalBrandKit: (name: string) => void;
+  deleteLocalBrandKit: (id: number) => void;
 
   // Preview state
   previewBlobUrl: string | null;
@@ -68,14 +86,13 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   activeTab: "studio",
   setActiveTab: (tab) => set({ activeTab: tab }),
 
-  title: "My Smart QR",
-  qr_type: "dynamic",
+  title: "SwissKit QR",
   content_type: "url",
-  target_url: "https://antigravity.google",
-  fg_color: "#0f172a",
+  target_url: "https://example.com",
+  fg_color: "#111827",
   bg_color: "#ffffff",
   gradient_type: "solid",
-  fg_color_2: "#3b82f6",
+  fg_color_2: "#10b981",
   dot_style: "rounded",
   eye_frame: "square",
   eye_ball: "square",
@@ -88,11 +105,35 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   logo_data: null,
   frame_style: "none",
   frame_text: "SCAN ME",
-  frame_color: "#0f172a",
-  folder_id: null,
-  password: null,
-  scan_limit: null,
-  expires_at: null,
+  frame_color: "#111827",
+
+  customBrandKits: [],
+  hydrateBrandKits: () => set({ customBrandKits: loadLocalBrandKits() }),
+  saveLocalBrandKit: (name) => {
+    const s = get();
+    const newKit: BrandKitRecord = {
+      id: Date.now(),
+      name: name.trim(),
+      fg_color: s.fg_color,
+      bg_color: s.bg_color,
+      gradient_type: s.gradient_type,
+      fg_color_2: s.fg_color_2,
+      dot_style: s.dot_style,
+      eye_frame: s.eye_frame,
+      eye_ball: s.eye_ball,
+      eye_color: s.has_custom_eye_color ? s.eye_color : null,
+      logo_data: s.logo_data,
+      created_at: new Date().toISOString(),
+    };
+    const next = [newKit, ...s.customBrandKits].slice(0, 20);
+    saveLocalBrandKits(next);
+    set({ customBrandKits: next });
+  },
+  deleteLocalBrandKit: (id) => {
+    const next = get().customBrandKits.filter((k) => k.id !== id);
+    saveLocalBrandKits(next);
+    set({ customBrandKits: next });
+  },
 
   previewBlobUrl: null,
   isPreviewLoading: false,
@@ -129,7 +170,6 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   autoFixContrast: () => {
     const s = get();
     const effectiveBg = s.bg_color === "transparent" ? "#ffffff" : s.bg_color;
-    // If background is light, use deep luxury slate foreground; else use crisp white
     if (effectiveBg.toLowerCase() === "#ffffff" || effectiveBg.toLowerCase() === "transparent") {
       set({
         fg_color: "#0f172a",
@@ -147,7 +187,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     const s = get();
     return {
       title: s.title,
-      qr_type: s.qr_type,
+      qr_type: "static",
       content_type: s.content_type,
       target_url: s.target_url,
       fg_color: s.fg_color,
@@ -166,11 +206,6 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       frame_style: s.frame_style,
       frame_text: s.frame_style !== "none" ? s.frame_text : undefined,
       frame_color: s.frame_style !== "none" ? s.frame_color : undefined,
-      folder_id: s.folder_id,
-      password: s.password || undefined,
-      scan_limit: s.scan_limit || undefined,
-      expires_at: s.expires_at || undefined,
     };
   },
 }));
-

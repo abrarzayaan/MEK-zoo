@@ -1,4 +1,4 @@
-# ⚡ SmartQR — Dynamic QR Studio & Telemetry Management Platform
+# ⚡ SwissKit — All-in-One Daily Utility Toolkit
 
 [![Next.js](https://img.shields.io/badge/Next.js-14%2B%20App%20Router-black?style=flat&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4%2B-38B2AC?style=flat&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
@@ -8,7 +8,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **Enterprise-grade, unrestricted dynamic QR code generator and smart telemetry routing platform.**  
+> **All-in-one personal daily utility toolkit: Dynamic QR Studio, ASCII Art Studio with AI Background Removal (`BiRefNet`), and Stateless Video Downloader (`yt-dlp`).**  
 > Built with high-performance Python FastAPI engine and a modern, human-crafted Next.js frontend (Tailwind CSS, Shadcn/Radix UI, Framer Motion, Lucide Icons).
 
 ---
@@ -16,7 +16,7 @@
 ## 📖 Table of Contents
 
 - [Overview](#-overview)
-- [Why SmartQR? (Core Value Proposition)](#-why-smartqr-core-value-proposition)
+- [Why SwissKit? (Core Value Proposition)](#-why-swisskit-core-value-proposition)
 - [System Architecture & Core Modules](#-system-architecture--core-modules)
   - [Module A: Visual Customization Studio](#module-a-visual-customization-studio)
   - [Module B: Real-Time Scannability Guard](#module-b-real-time-scannability-guard)
@@ -37,17 +37,17 @@
 
 ## 🌟 Overview
 
-**SmartQR** is a full-featured, developer-friendly, and enterprise-ready platform designed to generate, customize, manage, and analyze dynamic QR codes. 
+**SwissKit** is a full-featured, developer-friendly, all-in-one personal utility toolkit combining a **Dynamic QR Studio & Telemetry Manager**, an **ASCII Art Studio with AI Background Removal & 2K Wallpaper Export**, and a **Stateless Video Downloader**.
 
 Most commercial QR providers gate essential features behind costly recurring subscriptions, suddenly disable printed codes when free trials expire, restrict vector exports (SVG/PDF), and route scans through sluggish intermediate ad pages.
 
-SmartQR provides a **100% free, permanent, privacy-focused, and ultra-fast** alternative. Print your codes once, change destinations anytime, and retain full control over your routing, brand identity, and telemetry data.
+SwissKit provides a **100% free, permanent, privacy-focused, and ultra-fast** self-hosted alternative. Print your QR codes once, change destinations anytime, convert images to ASCII art in memory, and download public videos with live progress tracking.
 
 ---
 
-## 💎 Why SmartQR? (Core Value Proposition)
+## 💎 Why SwissKit? (Core Value Proposition)
 
-| Feature | Standard Commercial Services | SmartQR Platform |
+| Feature | Standard Commercial Services | SwissKit |
 |:---|:---|:---|
 | **Dynamic QR Expiration** | Hidden 7–14 day trial paywalls; codes stop working | **Permanent, lifetime-editable dynamic short-links** |
 | **Vector Exports (Print/Billboard)** | Paid tier lock; low-res watermarked PNGs | **Unrestricted SVG, High-Res PNG (up to 4K), and PDF** |

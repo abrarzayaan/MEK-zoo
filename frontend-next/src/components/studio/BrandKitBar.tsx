@@ -1,11 +1,9 @@
 "use client";
 
-import React from "react";
-import { BookmarkPlus } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import React, { useEffect } from "react";
+import { BookmarkPlus, X } from "lucide-react";
 import { useStudioStore } from "@/lib/store";
-import { BrandKitRecord, DotStyle, EyeBall, EyeFrame, GradientType } from "@/lib/types";
+import { DotStyle, EyeBall, EyeFrame, GradientType } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 import { Label } from "@/components/ui/Input";
 import { cn } from "@/lib/utils";
@@ -85,12 +83,20 @@ const PRESETS: PresetItem[] = [
 ];
 
 export function BrandKitBar({ onOpenSaveKitModal }: BrandKitBarProps) {
-  const { applyPreset, applyBrandKit, fg_color, fg_color_2, gradient_type } = useStudioStore();
+  const {
+    applyPreset,
+    applyBrandKit,
+    customBrandKits,
+    hydrateBrandKits,
+    deleteLocalBrandKit,
+    fg_color,
+    fg_color_2,
+    gradient_type,
+  } = useStudioStore();
 
-  const { data: customKits = [] } = useQuery<BrandKitRecord[]>({
-    queryKey: ["brand-kits"],
-    queryFn: () => api.getBrandKits(),
-  });
+  useEffect(() => {
+    hydrateBrandKits();
+  }, [hydrateBrandKits]);
 
   return (
     <div className="space-y-2.5">
@@ -102,7 +108,7 @@ export function BrandKitBar({ onOpenSaveKitModal }: BrandKitBarProps) {
           onClick={onOpenSaveKitModal}
           leftIcon={<BookmarkPlus className="h-3.5 w-3.5 text-ink-muted" />}
         >
-          Save as Kit
+          Save Preset
         </Button>
       </div>
 
@@ -135,24 +141,36 @@ export function BrandKitBar({ onOpenSaveKitModal }: BrandKitBarProps) {
           );
         })}
 
-        {customKits.map((kit) => (
-          <button
+        {customBrandKits.map((kit) => (
+          <div
             key={kit.id}
-            type="button"
-            onClick={() => applyBrandKit(kit)}
-            className="shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 text-xs font-medium transition-all"
+            className="shrink-0 inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-xs font-medium"
           >
-            <span
-              className="h-3 w-3 rounded-full shrink-0 ring-1 ring-black/10"
-              style={{
-                background:
-                  kit.gradient_type === "solid"
-                    ? kit.fg_color
-                    : `linear-gradient(135deg, ${kit.fg_color}, ${kit.fg_color_2 || kit.fg_color})`,
-              }}
-            />
-            <span>{kit.name}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => applyBrandKit(kit)}
+              className="inline-flex items-center gap-1.5 hover:text-white transition-colors"
+            >
+              <span
+                className="h-3 w-3 rounded-full shrink-0 ring-1 ring-black/10"
+                style={{
+                  background:
+                    kit.gradient_type === "solid"
+                      ? kit.fg_color
+                      : `linear-gradient(135deg, ${kit.fg_color}, ${kit.fg_color_2 || kit.fg_color})`,
+                }}
+              />
+              <span>{kit.name}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => deleteLocalBrandKit(kit.id)}
+              className="p-0.5 rounded-full hover:bg-emerald-500/25 text-emerald-300/70 hover:text-white"
+              title="Remove saved preset"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
         ))}
       </div>
     </div>

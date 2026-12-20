@@ -80,9 +80,7 @@ export function LivePreviewCard() {
                 Updating...
               </span>
             ) : (
-              <Badge variant={store.qr_type === "dynamic" ? "info" : "default"}>
-                {store.qr_type === "dynamic" ? "Dynamic" : "Static"}
-              </Badge>
+              <Badge variant="success">Instant • No DB</Badge>
             )}
           </div>
 

@@ -10,9 +10,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "SmartQR — Dynamic QR Code Studio & Manager",
+  title: "SwissKit — All-in-One Daily Utility Toolkit",
   description:
-    "Create, customize, track, and manage dynamic QR codes with real-time scannability protection.",
+    "Your personal Swiss Army toolkit: Dynamic QR Studio & Manager, ASCII Art Studio with AI Background Removal, and Video Downloader.",
 };
 
 export default function RootLayout({

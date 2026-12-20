@@ -3,7 +3,7 @@ import os
 
 if __name__ == "__main__":
     print("=" * 60)
-    print(">> SmartQR Management Platform Starting...")
+    print(">> SwissKit — All-in-One Utility Toolkit Starting...")
     print(">> Open your browser at: http://localhost:8000")
     print(">> API Documentation at: http://localhost:8000/docs")
     print("=" * 60)
